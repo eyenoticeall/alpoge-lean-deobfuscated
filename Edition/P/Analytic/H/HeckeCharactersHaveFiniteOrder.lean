@@ -1,6 +1,41 @@
 /- Reading edition
-Shows that every Hecke character has finite order on ideals coprime to its modulus, using
-that squares of principal generators congruent to one modulo the modulus map to one.
+P.M78780 · Why does every Hecke character have finite order on ideals coprime to its modulus?
+
+In project-zeros (namespace Deduction2.ZetaDivisibility, v648205.w538264, source line 5), let
+`K : Type` be a number field (line 11). In P.M33870 (line 2), `HeckeCharacter K` (w043154)
+encodes finite-order ray class characters (with real-place signs in `supportSet2`).
+`exists_pow_eq_one_on_coprime` (v553956, source lines 37–81) produces a uniform `n : ℕ` with
+`0 < n` — namely `n = h * (2 * φ)` where `h = Nat.card (ClassGroup (𝓞 K))` and
+`φ = Nat.card (𝓞 K ⧸ c.modulus)ˣ` (line 44) — such that `c.toFun I ^ n = 1` for every
+`I : Ideal (𝓞 K)` with `I ≠ ⊥` and `IsCoprime I c.modulus`.
+
+1. Powers of ideals: `private theorem hecke_character_map_pow` (w094174, source lines 13–17)
+   proves `c.toFun (J ^ k) = c.toFun J ^ k` by induction on `k`, using `c.map_top` at `k = 0`
+   (line 16) and `c.map_mul` at `k + 1` (line 17).
+2. Squares of congruent generators: `private theorem toFun_span_sq_eq_one` (w063713, source
+   lines 19–35) shows that for `γ : 𝓞 K` with `γ ≠ 0` and `γ - 1 ∈ c.modulus`,
+   `c.toFun (Ideal.span {γ ^ 2}) = 1`. Since `γ ^ 2 - 1 = (γ - 1) * (γ + 1) ∈ c.modulus`
+   (lines 21–24), `c.map_span` evaluates `c` as the product of `complexSign (ψ γ ^ 2)` over
+   `c.supportSet2` (lines 25–34). Because `γ ≠ 0`, each real embedding `ψ γ` is nonzero, so
+   `0 < (ψ γ) ^ 2` (lines 29–32) and every sign equals `1` (line 35).
+3. Killing the ideal class (lines 40–63): since `c.modulus ≠ ⊥`, `𝓞 K ⧸ c.modulus` is finite
+   (`Ideal.finiteQuotientOfFreeOfNeBot`, lines 40–41), so `0 < h` and `0 < φ` (lines 42–43),
+   giving `0 < h * (2 * φ)` (line 44). For `I ≠ ⊥` coprime to `c.modulus`, `pow_card_eq_one'` in
+   `ClassGroup (𝓞 K)` makes `I ^ h` principal: `I ^ h = Ideal.span {α}` with `α ≠ 0` (lines 46–63).
+4. Killing the residue class (lines 64–81): `hcop.pow_left` gives `IsCoprime (span {α}) c.modulus`
+   (line 64), so `1 ∈ span {α} ⊔ c.modulus` produces a unit image of `α` in `𝓞 K ⧸ c.modulus`
+   (lines 65–74). By `pow_card_eq_one'` in `(𝓞 K ⧸ c.modulus)ˣ`, `α ^ φ - 1 ∈ c.modulus`
+   (lines 75–79). Rewriting `c.toFun I ^ (h * (2 * φ)) = c.toFun (span {(α ^ φ) ^ 2})` (line 80)
+   and applying `toFun_span_sq_eq_one` to `γ = α ^ φ ≠ 0` finishes (line 81).
+
+Small-case check and boundaries: for `K = ℚ` and the primitive character mod `(4)` (exact order
+`2`), `h = 1` and `φ = 2`, giving the valid exponent `n = 1 * (2 * 2) = 4`. For `c.modulus = ⊤`
+on `K = ℚ`, `h = 1` and `φ = |(ℤ/1ℤ)ˣ| = 1`, giving `n = 2 > 0`. Both `I ≠ ⊥` (to form
+`ClassGroup.mk0`) and `IsCoprime I c.modulus` (else `c.toFun I = 0` and `0 ^ n = 0 ≠ 1`) are
+essential.
+
+Imported only by P.M58811 (EveryHeckeCharacterDividesSomeZeta), which scales `n` by `3` so
+`3 ≤ n * 3` before adjoining a primitive root of unity.
 -/
 
 import Mathlib
