@@ -1,6 +1,65 @@
 /- Reading edition
-Recovers a residue class from four other classes using a quotient of differences and
-derives an explicit doubly exponential probability lower bound.
+P.M81953 · How does valuation spread imply an explicit double-exponential near-pair lower bound?
+
+This module proves ExplicitValuationClosenessBound (P.M64160, source lines 48–52) in the main
+theorem explicit_residue_probability_bound (w604219 : w951215, source lines 315–342). Let t : ℕ
+and ε, κ : ℝ satisfy 1 ≤ ε * t and 1 ≤ κ * t, assuming CopyEntropyBound ε κ. For a number field
+K, R₀ : ℕ, finite sets P of height-one primes of 𝓞 K and A, B, C : Finset K with B, C nonempty
+and 0 ∉ C, a stuck state σ : SumProductState K (with parameters P, A, B, C, ε, κ, R₀), a prime
+q ∈ σ.badPrimes2 P C, and Δ : ℕ, m : K → ℤ satisfying σ.HasValuationSpread B C q Δ m t (1 / t),
+the theorem proves 1 / 2^(2^(200 * t³)) ≤ σ.nearPairMass B C q Δ R₀.
+
+Note on external naming: importedProjectiveLevelBound q m Δ c (P.M95083) is the rounded valuation
+level m c + ceilThird Δ * ((valuationOrder2 q c - m c) / ceilThird Δ), where
+ceilThird Δ = (Δ + 2) / 3 and lift Δ = Δ - ceilThird Δ + 1.
+
+Supporting declarations:
+- Coset recovery (lines 26–109): coupling_is_probability (w289081, lines 26–31), coset helpers
+  coset_eq_of_sub_mem (w097594, lines 33–44) and mem_own_coset (w095380, lines 46–49),
+  representativeOrZero (v918387, line 51), representative_mem_of_nonempty (w668783, lines 53–55),
+  and recoverRatioCoset (v338238, lines 57–58). For a coupled pair ((a, b, c), (a', b', c')) in
+  the copy filtration over (a + b, localBallFamily P σ.n a) with a - a' ∉ valuationSubgroup q
+  (σ.n q + 1), recover_ratio_coset_eq (w930811, lines 60–109) deduces valuationOrder2 q
+  (a' - a) = σ.n q (lines 74–85), uses a + b = a' + b' so b - b' = a' - a (lines 94–98), and
+  applies quotient_approx_sub_mem (P.M95083; line 105) to recover the coset of c at level
+  lift Δ + e from the rounded level e and the cosets of a * c, a' * c, b, and b'.
+- probability_lower_bound_of_entropy (w682624, lines 111–147) combines the large-fibre separation
+  bound (coupled_separation_large_fibre_bound, P.M44599; line 124) and coupled residue entropy
+  bound (coupled_residue_entropy_le, P.M99423; line 125) via ConditionalGuessing (defined in
+  P.M46938; lines 126–133) at level κ / 4, applies recover_ratio_coset_eq (lines 134–142), fixes
+  a middle coordinate b₀ ∈ B via exists_middle_slice_prob_ge (P.M95679; lines 143–145), and
+  squares the bound via prediction_sq_le_close_copy_prob (P.M43052; lines 146–147) to get
+  (κ / 8 * exp(-8 * (2 * constC7 + 2 * entropyBudget3) / κ))² ≤ σ.nearPairMass B C q Δ R₀.
+- Explicit constant bounds (lines 155–313): entropy_term_bounds (w773187, lines 155–160) shows
+  0 ≤ valuationEntropyBound t ≤ 7 * t for t ≥ 1; threshold_exp_lower_bound (w401676,
+  lines 162–193) bounds productEntropyBound ε t ≤ 21 * t² and hence
+  1 / (4 * t) * exp(-84 * t³) ≤ predictionFraction ε (1 / t) t; double_exp_le_probability_bound
+  (w483111, lines 195–313) sets E = exp(84 * t³) and X = 2 * constC7 + 2 * (L + (L + constC7) / ε)
+  with L = valuationEntropyBound t and constC7 = 2 * log 2 / (ε * sF), proves X ≤ 60 * t³ * E,
+  E ≤ 2^(122 * t³) (since 84 < 122 * log 2), and 2048 * t⁴ * 2^(122 * t³) ≤ 2^(200 * t³) to place
+  1 / 2^(2^(200 * t³)) below the squared probability bound.
+
+Proof of explicit_residue_probability_bound (lines 315–342):
+1. Unpack ConditionalGuessing via event_bound_of_cond_entropy (P.M72173) and derive ε > 0, κ > 0,
+   and t ≥ 1 from 1 ≤ ε * t and 1 ≤ κ * t (lines 317–334).
+2. Obtain the κ-separation lower bound (triple_copy_disagreement_gt_kappa, P.M14702; line 336),
+   a refined residue predictor (exists_refined_residue_predictor, P.M14653; line 337), and the
+   two conditional entropy bounds: residue_entropy_le_of_predictor (P.M60159; line 340) and
+   refined_product_residue_entropy_le (P.M65215; line 341).
+3. Chain double_exp_le_probability_bound (w483111) with probability_lower_bound_of_entropy
+   (w682624) on line 342.
+
+Hypotheses and boundary cases: 1 ≤ ε * t and 1 ≤ κ * t force t ≥ 1, ε > 0, and κ > 0 without
+assuming ε ≤ 1 or κ ≤ 1. Only 0 ∉ C (not 0 ∉ A) is required, for c ≠ 0 in quotient_approx_sub_mem
+and prediction_sq_le_close_copy_prob. The coordinate c' of the second coupled triple is never used
+in w930811.
+
+Small-case check: for Δ = 1, 2, 3, 4, (ceilThird Δ, lift Δ) = (1, 1), (1, 2), (1, 3), (2, 3). At
+t = 1, ε = 1: valuationEntropyBound 1 = 3 + log 5 ≈ 4.6094 ≤ 7, productEntropyBound 1 1 =
+3 * (3 + log 5) ≈ 13.8283 ≤ 21, and 11 + 4 * 1 + 122 * 1³ = 137 ≤ 200 (with 122 * log 2 ≈ 84.564).
+
+P.M05309 (ExplicitSumProductCorollaries) is the sole direct importer of this module and calls
+explicit_residue_probability_bound; the other public theorems are only referenced locally.
 -/
 
 module
@@ -86,7 +145,7 @@ private lemma recover_ratio_coset_eq {P : Finset (HeightOneSpectrum (𝓞 K))} {
     rw [valuation_order_sub_comm]
     rcases hDiffMem with h | h
     · exact absurd (by rw [h]; exact (valuationSubgroup q _).zero_mem) hG
-    · by_contra hNonzero
+    · by_contra hValOrderNe
       exact hG (Or.inr (by omega))
   have hlift : 1 ≤ lift Δ := by unfold lift ceilThird; omega
   have he := rounded_level_le_valuation q m hΔ c
@@ -126,10 +185,10 @@ private theorem probability_lower_bound_of_entropy (hE : EntropyBasics) (hC' : C
     (κ / 8 * Real.exp (-8 * (2 * constC7 + 2 * entropyBudget3) / κ)) ^ 2 ≤ σ.nearPairMass B C q Δ R₀ := by
   have hμ := ResiduePredictionCopyBound.triple_law_is_probability2 hst.1.2.1 hB hC
   have hν := coupling_is_probability (σ.extendedGroupLaw B C) hμ fun ω => (ω.1 + ω.2.1, localBallFamily P σ.n ω.1)
-  have hStep := LargeFibreSeparation.coupled_separation_large_fibre_bound hB hC hst q (σ.n q + 1) h1
+  have hLargeFibreSep := LargeFibreSeparation.coupled_separation_large_fibre_bound hB hC hst q (σ.n q + 1) h1
   have h5 := CoupledResidueEntropy.coupled_residue_entropy_le hE hB hC hst m hy hξ
   obtain ⟨τ, hτ⟩ := hC' _ _ _ (fun x => x.1.1 - x.2.1 ∉ valuationSubgroup q (σ.n q + 1) ∧ R₀ ≤ σ.hRep4 C x.1.1 x.1.2.2) _ _ hν
-    (by positivity : (0 : ℝ) < κ / 4) h5 hStep
+    (by positivity : (0 : ℝ) < κ / 4) h5 hLargeFibreSep
   have hExpEq : κ / 4 / 2 * Real.exp (-2 * (2 * constC7 + 2 * entropyBudget3) / (κ / 4)) =
       κ / 8 * Real.exp (-8 * (2 * constC7 + 2 * entropyBudget3) / κ) := by
     congr 1
@@ -141,10 +200,10 @@ private theorem probability_lower_bound_of_entropy (hE : EntropyBasics) (hC' : C
         recoverRatioCoset q Δ (τ (Quotient.mk σ.F (ω.1, ω.2.2), localBallFamily P σ.n ω.2.1)) ∧ R₀ ≤ σ.hRep4 C ω.1 ω.2.2 := by
     rw [← DistributionIdentities.coupling_fst_prob (σ.extendedGroupLaw B C) (fun ω => (ω.1 + ω.2.1, localBallFamily P σ.n ω.1)) hμ]
     refine hτ.trans (ResiduePredictionCopyBound.prob_mono_on_support2 _ hν.1 fun x hx hx' => ?_)
-    obtain ⟨⟨hrMem, hrx⟩, hT⟩ := hx'
+    obtain ⟨⟨hDiffNotMem, hrx⟩, hT⟩ := hx'
     refine ⟨?_, hrx⟩
     rw [← hT]
-    exact (recover_ratio_coset_eq hcNotZero hq hΔ m hx hrMem).symm
+    exact (recover_ratio_coset_eq hcNotZero hq hΔ m hx hDiffNotMem).symm
   obtain ⟨b₀, -, hb⟩ := UniformMiddleCoordinateSelection.exists_middle_slice_prob_ge σ.A' B C hB fun a b c =>
     (importedProjectiveLevelBound q m Δ c, valuationResidueClass q (lift Δ + importedProjectiveLevelBound q m Δ c) c) =
       recoverRatioCoset q Δ (τ (Quotient.mk σ.F (a, c), localBallFamily P σ.n b)) ∧ R₀ ≤ σ.hRep4 C a c
@@ -166,18 +225,18 @@ theorem entropy_term_bounds (t : ℕ) (ht : (1 : ℝ) ≤ t) :
 
 theorem threshold_exp_lower_bound (t : ℕ) (ε : ℝ) (hOneLe4 : 1 ≤ ε * t) :
     1 / (4 * t) * Real.exp (-(84 * (t : ℝ) ^ 3)) ≤ ResiduePrediction.predictionFraction ε (1 / t) t := by
-  have htNonneg8 : (0 : ℝ) ≤ t := Nat.cast_nonneg t
+  have hParamTNonneg : (0 : ℝ) ≤ t := Nat.cast_nonneg t
   have hε : 0 < ε := by
     rcases lt_or_ge 0 ε with h | h
     · exact h
     · nlinarith
   have ht : (1 : ℝ) ≤ t := by
-    have htNeZero17 : t ≠ 0 := by
+    have hParamTNeZero : t ≠ 0 := by
       rintro rfl
       norm_num at hOneLe4
-    exact Nat.one_le_cast.mpr (Nat.one_le_iff_ne_zero.mpr htNeZero17)
+    exact Nat.one_le_cast.mpr (Nat.one_le_iff_ne_zero.mpr hParamTNeZero)
   have hinv : 1 / ε ≤ t := by rw [div_le_iff₀ hε]; linarith
-  obtain ⟨hEntropyLower2, hEntropyUpper2⟩ := entropy_term_bounds t ht
+  obtain ⟨hValEntropyLower, hValEntropyUpper⟩ := entropy_term_bounds t ht
   have hRateEq : ResiduePrediction.valuationEntropyBound t = RefinedProductEntropy.valuationEntropyBound t := rfl
   have hbc : ResiduePrediction.productEntropyBound ε t ≤ 21 * (t : ℝ) ^ 2 := by
     unfold ResiduePrediction.productEntropyBound
@@ -185,7 +244,7 @@ theorem threshold_exp_lower_bound (t : ℕ) (ε : ℝ) (hOneLe4 : 1 ≤ ε * t) 
     have h1 : 2 * RefinedProductEntropy.valuationEntropyBound t / ε ≤ 2 * RefinedProductEntropy.valuationEntropyBound t * t := by
       rw [div_eq_mul_one_div]
       exact mul_le_mul_of_nonneg_left hinv (by linarith)
-    have h2 : RefinedProductEntropy.valuationEntropyBound t * t ≤ 7 * t * t := mul_le_mul_of_nonneg_right hEntropyUpper2 htNonneg8
+    have h2 : RefinedProductEntropy.valuationEntropyBound t * t ≤ 7 * t * t := mul_le_mul_of_nonneg_right hValEntropyUpper hParamTNonneg
     nlinarith
   unfold ResiduePrediction.predictionFraction
   have e : -4 * ResiduePrediction.productEntropyBound ε t / (1 / (t : ℝ)) = -(4 * t * ResiduePrediction.productEntropyBound ε t) := by
@@ -203,7 +262,7 @@ theorem double_exp_le_probability_bound (t : ℕ) (ε κ : ℝ) (hOneLe4 : 1 ≤
           (RefinedProductEntropy.valuationEntropyBound t +
         (RefinedProductEntropy.valuationEntropyBound t + 2 * Real.log 2 / (ε * ResiduePrediction.predictionFraction ε
             (1 / t) t)) / ε)) / κ)) ^ 2 := by
-  have htNonneg8 : (0 : ℝ) ≤ t := Nat.cast_nonneg t
+  have hParamTNonneg : (0 : ℝ) ≤ t := Nat.cast_nonneg t
   have hε : 0 < ε := by
     rcases lt_or_ge 0 ε with h | h
     · exact h
@@ -212,10 +271,10 @@ theorem double_exp_le_probability_bound (t : ℕ) (ε κ : ℝ) (hOneLe4 : 1 ≤
     rcases lt_or_ge 0 κ with h | h
     · exact h
     · nlinarith
-  have htNeZero17 : t ≠ 0 := by
+  have hParamTNeZero : t ≠ 0 := by
     rintro rfl
     norm_num at hOneLe4
-  have htOne2 : 1 ≤ t := Nat.one_le_iff_ne_zero.mpr htNeZero17
+  have htOne2 : 1 ≤ t := Nat.one_le_iff_ne_zero.mpr hParamTNeZero
   have ht : (1 : ℝ) ≤ t := Nat.one_le_cast.mpr htOne2
   have hInvEpsLe2 : 1 / ε ≤ t := by rw [div_le_iff₀ hε]; linarith
   have hInvKappaLe : 1 / κ ≤ t := by rw [div_le_iff₀ hκ]; linarith
@@ -226,13 +285,13 @@ theorem double_exp_le_probability_bound (t : ℕ) (ε κ : ℝ) (hOneLe4 : 1 ≤
   rw [hExpNegEq] at hs
   set sF := ResiduePrediction.predictionFraction ε (1 / t) t with hsF
   set L := RefinedProductEntropy.valuationEntropyBound t with hL
-  obtain ⟨hEntropyLower2, hEntropyUpper2⟩ := entropy_term_bounds t ht
+  obtain ⟨hValEntropyLower, hValEntropyUpper⟩ := entropy_term_bounds t ht
   have hs0 : 0 < 1 / (4 * t) * (1 / E) := by positivity
   have hsFPos : 0 < sF := lt_of_lt_of_le hs0 hs
   have hLogTwoLower := Real.log_two_gt_d9
   have hLogTwoLt := Real.log_two_lt_d9
-  set constC7 := 2 * Real.log 2 / (ε * sF) with hAuxConstNonneg2
-  have hAuxNonneg : 0 ≤ constC7 := div_nonneg (by linarith) (by positivity)
+  set constC7 := 2 * Real.log 2 / (ε * sF) with hConstC7Def
+  have hConstC7Nonneg : 0 ≤ constC7 := div_nonneg (by linarith) (by positivity)
   have hAuxConstLe : constC7 ≤ 8 * (t : ℝ) ^ 2 * E := by
     have hden : 1 / (4 * (t : ℝ) ^ 2 * E) ≤ ε * sF := by
       have h1 : 1 / (t : ℝ) ≤ ε := by rw [div_le_iff₀ (by linarith)]; linarith
@@ -241,12 +300,12 @@ theorem double_exp_le_probability_bound (t : ℕ) (ε κ : ℝ) (hOneLe4 : 1 ≤
     have hDenBound : 1 ≤ 4 * (t : ℝ) ^ 2 * E * (ε * sF) := by
       rw [div_le_iff₀ (by positivity)] at hden
       linarith
-    rw [hAuxConstNonneg2, div_le_iff₀ (by positivity)]
+    rw [hConstC7Def, div_le_iff₀ (by positivity)]
     nlinarith
-  have hAuxDef8 : (L + constC7) / ε ≤ (7 * t + 8 * (t : ℝ) ^ 2 * E) * t := by
+  have hDivEpsSumLe : (L + constC7) / ε ≤ (7 * t + 8 * (t : ℝ) ^ 2 * E) * t := by
     calc (L + constC7) / ε = (L + constC7) * (1 / ε) := by ring
       _ ≤ (L + constC7) * t := mul_le_mul_of_nonneg_left    hInvEpsLe2 (by linarith)
-      _ ≤ (7 * t + 8 * (t : ℝ) ^ 2 * E) * t := mul_le_mul_of_nonneg_right (by linarith) htNonneg8
+      _ ≤ (7 * t + 8 * (t : ℝ) ^ 2 * E) * t := mul_le_mul_of_nonneg_right (by linarith) hParamTNonneg
   have hQuotientNonneg3 : 0 ≤ (L + constC7) / ε := div_nonneg (by linarith) hε.le
   have htLeCube : (t : ℝ) ≤ (t : ℝ) ^ 3 := le_self_pow₀ ht (by norm_num)
   have hSqLeCube : (t : ℝ) ^ 2 ≤ (t : ℝ) ^ 3 := pow_le_pow_right₀ ht (by norm_num)
@@ -259,7 +318,7 @@ theorem double_exp_le_probability_bound (t : ℕ) (ε κ : ℝ) (hOneLe4 : 1 ≤
     have h1 : (7 * t + 8 * (t : ℝ) ^ 2 * E) * t = 7 * (t : ℝ) ^ 2 + 8 * ((t : ℝ) ^ 3 * E) := by ring
     rw [hX]
     nlinarith
-  have hEBound2 : E ≤ (2 : ℝ) ^ (122 * t ^ 3) := by
+  have hELeTwoPow : E ≤ (2 : ℝ) ^ (122 * t ^ 3) := by
     have e : (2 : ℝ) ^ (122 * t ^ 3) = Real.exp (((122 * t ^ 3 : ℕ) : ℝ) * Real.log 2) := by
       rw [Real.exp_nat_mul, Real.exp_log (by norm_num)]
     rw [hE, e, Real.exp_le_exp]
@@ -282,7 +341,7 @@ theorem double_exp_le_probability_bound (t : ℕ) (ε κ : ℝ) (hOneLe4 : 1 ≤
   have key : 16 * (t : ℝ) + 16 * t * X ≤ (2 : ℝ) ^ (200 * t ^ 3) * Real.log 2 := by
     have hX' : 16 * (t : ℝ) * X ≤ 16 * t * (60 * (t : ℝ) ^ 3 * E) := mul_le_mul_of_nonneg_left hXBound (by positivity)
     have hT : (t : ℝ) ≤ (t : ℝ) ^ 4 * E := htLeFourth.trans (le_mul_of_one_le_right (by positivity) hOneLeE)
-    have hB : (t : ℝ) ^ 4 * E ≤ (t : ℝ) ^ 4 * 2 ^ (122 * t ^ 3) := mul_le_mul_of_nonneg_left hEBound2 (by positivity)
+    have hB : (t : ℝ) ^ 4 * E ≤ (t : ℝ) ^ 4 * 2 ^ (122 * t ^ 3) := mul_le_mul_of_nonneg_left hELeTwoPow (by positivity)
     have e : 16 * (t : ℝ) * (60 * (t : ℝ) ^ 3 * E) = 960 * ((t : ℝ) ^ 4 * E) := by ring
     nlinarith
   have hy : Real.exp (-((2 : ℝ) ^ (200 * t ^ 3) * Real.log 2) / 2) ≤ κ / 8 * Real.exp (-8 * X / κ) := by
@@ -318,10 +377,10 @@ theorem double_exp_le_probability_bound (t : ℕ) (ε κ : ℝ) (hOneLe4 : 1 ≤
   exact pow_le_pow_left₀ (Real.exp_pos _).le hy 2
 
 theorem explicit_residue_probability_bound : ExplicitValuationClosenessBound := by
-  intro t ε κ hOneLe4 hKappaT hA R₀ K _ _ P A B C σ hB hC hcNotZero hst q hq Δ m hmSpec
+  intro t ε κ hOneLe4 hKappaT hA R₀ K _ _ P A B C σ hB hC hcNotZero hst q hq Δ m hValSpread
   have hE : EntropyBasics := finite_entropy_laws
   have hC' : ConditionalGuessing := event_bound_of_cond_entropy finite_entropy_laws
-  have htNonneg8 : (0 : ℝ) ≤ t := Nat.cast_nonneg t
+  have hParamTNonneg : (0 : ℝ) ≤ t := Nat.cast_nonneg t
   have hε : 0 < ε := by
     rcases lt_or_ge 0 ε with h | h
     · exact h
@@ -330,21 +389,21 @@ theorem explicit_residue_probability_bound : ExplicitValuationClosenessBound := 
     rcases lt_or_ge 0 κ with h | h
     · exact h
     · nlinarith
-  have htNeZero17 : t ≠ 0 := by
+  have hParamTNeZero : t ≠ 0 := by
     rintro rfl
     norm_num at hOneLe4
-  have hK₁ : (0 : ℝ) < t := by exact_mod_cast Nat.pos_of_ne_zero htNeZero17
+  have hK₁ : (0 : ℝ) < t := by exact_mod_cast Nat.pos_of_ne_zero hParamTNeZero
   have hκ₁ : (0 : ℝ) < 1 / t := by positivity
-  set constC7 := 2 * Real.log 2 / (ε * ResiduePrediction.predictionFraction ε (1 / t) t) with hAuxConstNonneg2
-  set entropyBudget3 := RefinedProductEntropy.valuationEntropyBound t + (RefinedProductEntropy.valuationEntropyBound t + constC7) / ε with hAuxDef8
+  set constC7 := 2 * Real.log 2 / (ε * ResiduePrediction.predictionFraction ε (1 / t) t) with hConstC7Def
+  set entropyBudget3 := RefinedProductEntropy.valuationEntropyBound t + (RefinedProductEntropy.valuationEntropyBound t + constC7) / ε with hBudgetDef
   have hqP : q ∈ P := (mem_filter.1 hq).1
   have h1 := NearPairMassBound.TripleCopyResidueSeparation.triple_copy_disagreement_gt_kappa hA hB hC hst hqP
-  obtain ⟨x₀, hx₀⟩ := ResiduePrediction.exists_refined_residue_predictor hE hC' hε hκ₁ hK₁ hB hC hcNotZero hst hqP hmSpec
+  obtain ⟨x₀, hx₀⟩ := ResiduePrediction.exists_refined_residue_predictor hE hC' hε hκ₁ hK₁ hB hC hcNotZero hst hqP hValSpread
   have hpos : 0 < ResiduePrediction.predictionFraction ε (1 / t) t := by
     unfold ResiduePrediction.predictionFraction; positivity
-  have hy := ResidueEntropyTransfer.residue_entropy_le_of_predictor hE hε hpos hB hC hst hqP hmSpec.1 x₀ hx₀
-  have hξ := RefinedProductEntropy.refined_product_residue_entropy_le hE hε hK₁ hB hC hcNotZero hst hqP hmSpec hy
-  exact (double_exp_le_probability_bound t ε κ hOneLe4 hKappaT).trans (probability_lower_bound_of_entropy hE hC' hκ hB hC hcNotZero hst hqP hmSpec.1 m h1 hy hξ)
+  have hy := ResidueEntropyTransfer.residue_entropy_le_of_predictor hE hε hpos hB hC hst hqP hValSpread.1 x₀ hx₀
+  have hξ := RefinedProductEntropy.refined_product_residue_entropy_le hE hε hK₁ hB hC hcNotZero hst hqP hValSpread hy
+  exact (double_exp_le_probability_bound t ε κ hOneLe4 hKappaT).trans (probability_lower_bound_of_entropy hE hC' hκ hB hC hcNotZero hst hqP hValSpread.1 m h1 hy hξ)
 
 
 end ArithmeticResults.SumProduct2.ExplicitConstantsForm2

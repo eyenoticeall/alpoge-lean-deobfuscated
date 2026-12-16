@@ -1,6 +1,55 @@
 /- Reading edition
-Bounds the number of equivalence classes in selected product fibers and controls
-logarithmic and exponential error terms using an explicit threshold.
+P.M19668 · How does small sumset growth bound the archimedean dyadic entropy of a product fiber?
+
+This module proves QuotientEntropyGivenProductBound (P.M64160, source lines 35–40) in the main
+theorem archimedean_fiber_estimate (w008292 : w644832, source lines 303–381). Let K be a number
+field of degree d = finrank ℚ K, s : ℕ, η : ℝ with η ≤ 1 and 1 ≤ η * s, and let
+A, B, C : Finset K be nonempty with 0 ∉ A, 0 ∉ C, #A, #B, #C ≤ N, and
+  10⁸ * s² * (d + 1) * log (2 * d + 2) ≤ log N.
+If #(A + B) ≤ #A * #B * N^(-η), then for (a, b, c) uniform on A ×ˢ B ×ˢ C, the conditional
+entropy of the archimedean dyadic class of c (Quotient.mk (archimedeanDyadicSetoid K) c) given
+a * c is at most (η / 70) * log N.
+
+Supporting declarations:
+- errorThreshold (w772390, lines 14–16) defines C₀(c, η) with ε = η / 210 as
+    1/ε + 4/(η ε log 2) + 2 log(c + 1)/(ε log 2) + 8/ε + max((32/ε)², 1)/log 2.
+- error_threshold_pos_and_bound (w318771, lines 18–192) shows C₀(c, η) > 0 for c > 0, 0 < η ≤ 1,
+  and for r ≤ d and m ≥ C₀(c, η) * (d + 1) * log (2 * d + 2) bounds each of log 2 (lines 105–109),
+  (d + 1) * exp(-(η / 4 * m)) * m (lines 110–127), and r * log(c * m² + 1) (lines 128–189) by
+  ε * m, summing to 3 * (ε * m) = (η / 70) * m (lines 190–192).
+- card_fiber_classes_le (w405259, lines 196–239) bounds the number of archimedean dyadic classes
+  of c inside a single (a * c, b)-fiber restricted to hasAllPlaceScales θ A B C by
+  (⌊50 * (log N)² / θ²⌋₊ + 1)^r, where r = Fintype.card (InfinitePlace K), by applying
+  scale_differences_finite_and_bound (P.M82655) at each infinite place.
+- error_threshold_le_quadratic (w441962, lines 241–300) substitutes c = 50 / θ² at
+  θ = exp(-(60 * log 36 / η)) / 2, sets u = 1 / η ≤ s, uses log 36 ≤ 35, log 201 ≤ 200, and
+  Real.log_two_gt_d9 to get C₀(c, η) ≤ 1890 * u + 47,007,240 * s² / (69 / 100) ≤ 10⁸ * s².
+
+Proof of archimedean_fiber_estimate (lines 303–381):
+1. Scale choice (lines 305–325). Load complex_dyadic_counting_bound (P.M24736), set
+   θ = exp(-(60 * log 36 / η)) / 2, and record 0 < θ < 1/4 and log (1 / (2 * θ)) = 60 * log 36 / η.
+2. Threshold and cardinality setup (lines 326–341). Apply error_threshold_pos_and_bound (w318771)
+   with c = 50 / θ² via error_threshold_le_quadratic (w441962), deduce 1 ≤ N from A.Nonempty and
+   #A ≤ N, and show 36^(15 * log N / log (1 / (2 * θ))) ≤ N^(η / 4) (via le_of_eq).
+3. Fiber entropy bound (lines 342–355). Bound the probability of ¬ hasAllPlaceScales θ A B C on
+   uniform2 (A ×ˢ B ×ˢ C) by (r + 1) * N^(-(η / 4)) via prob_missing_place_scale_le (P.M82655),
+   bound the dyadic-class image size by #C ≤ N, and apply condEntropy_le_of_good_fibers (P.M36504)
+   with card_fiber_classes_le (w405259) to get log 2 + log ((k + 1)^r) + p_bad * log N, where
+   k = ⌊50 * (log N)² / θ²⌋₊.
+4. Assembly (lines 356–381). Drop the middle coordinate b using condEntropy_uniform_middle_eq
+   (P.M36504), note r = r₁ + r₂ ≤ r₁ + 2 r₂ = d, and apply step 2 to finish with ≤ (η / 70) * log N.
+
+Hypotheses and boundary cases: η ≤ 1 and 1 ≤ η * s (with s : ℕ) imply η > 0 and s ≥ 1. The
+hypothesis 0 ∉ A is inherited from QuotientEntropyGivenProductBound and unused in the proof.
+In w318771, r = 0 is handled separately (lines 129–130); in w405259, an empty fiber yields 0 ≤ ...
+immediately (lines 202–203).
+
+Small-case check: at c = 1, η = 1 (ε = 1/210, 32/ε = 6720), errorThreshold 1 1 equals
+2310 + 45,159,240 / log 2 ≈ 65,153,321.6. In w441962 at s = 1, η = 1 (u = 1), the numerator is
+840 + 420 * 4400 + 6720² = 47,007,240 and 1890 + 47,007,240 / 0.69 ≈ 68,128,324.78 ≤ 10⁸.
+
+P.M05309 (ExplicitSumProductCorollaries) is the sole direct importer of this module and calls
+archimedean_fiber_estimate; the other public declarations are only referenced locally.
 -/
 
 module
@@ -31,13 +80,13 @@ theorem error_threshold_pos_and_bound (c η : ℝ) (hc : 0 < c) (hη : 0 < η) (
   have hT : ∀ b : ℝ, T ≤ b → ‖Real.log b‖ ≤ ε / 16 * ‖id b‖ := by
     intro b hb
     have h32 : 1 ≤ 32 / ε := by rw [le_div_iff₀ hε0, hε]; linarith
-    have hTBound12 : 1 ≤ T := by rw [hTDef]; nlinarith
-    have hb1 : 1 ≤ b := hTBound12.trans hb
+    have hOneLeBigT : 1 ≤ T := by rw [hTDef]; nlinarith
+    have hb1 : 1 ≤ b := hOneLeBigT.trans hb
     have hBPos : 0 < b := by linarith
     simp only [id, Real.norm_eq_abs]
     rw [abs_of_nonneg (Real.log_nonneg hb1), abs_of_nonneg hBPos.le]
     have hs : 0 < Real.sqrt b := Real.sqrt_pos.mpr hBPos
-    have hLogBound28 : Real.log b ≤ 2 * Real.sqrt b := by
+    have hLogLeTwoSqrt : Real.log b ≤ 2 * Real.sqrt b := by
       have h1 := Real.log_le_sub_one_of_pos hs
       have h2 : Real.log (Real.sqrt b) = Real.log b / 2 := Real.log_sqrt hBPos.le
       linarith
@@ -47,7 +96,7 @@ theorem error_threshold_pos_and_bound (c η : ℝ) (hc : 0 < c) (hη : 0 < η) (
     have hSqrtMul : Real.sqrt b * Real.sqrt b = b := Real.mul_self_sqrt hBPos.le
     nlinarith
   set L : ℝ := Real.log (c + 1) with hL
-  have hLogNonneg71 : 0 ≤ L := Real.log_nonneg (by linarith)
+  have hLogAddOneNonneg : 0 ≤ L := Real.log_nonneg (by linarith)
   set C₀ : ℝ := 1 / ε + 4 / (η * ε * Real.log 2) + 2 * L / (ε * Real.log 2) + 8 / ε + (max T 1) / Real.log 2
     with hC₀
   have h1 : 1 / ε ≤ C₀ := by
@@ -80,8 +129,8 @@ theorem error_threshold_pos_and_bound (c η : ℝ) (hc : 0 < c) (hη : 0 < η) (
     have : 0 ≤ 2 * L / (ε * Real.log 2) := by positivity
     have : 0 ≤ 8 / ε := by positivity
     linarith
-  have hC0Pos3 : 0 < C₀ := lt_of_lt_of_le (by positivity) h1
-  refine ⟨hC0Pos3, fun d r m hrd hm => ?_⟩
+  have hThreshPos : 0 < C₀ := lt_of_lt_of_le (by positivity) h1
+  refine ⟨hThreshPos, fun d r m hrd hm => ?_⟩
   have hd : (r : ℝ) ≤ d := by exact_mod_cast hrd
   have hr0 : (0 : ℝ) ≤ r := r.cast_nonneg
   have hLogLe : Real.log (2 * r + 2) ≤ Real.log (2 * d + 2) :=
@@ -92,7 +141,7 @@ theorem error_threshold_pos_and_bound (c η : ℝ) (hc : 0 < c) (hη : 0 < η) (
     have : (r + 1 : ℝ) * Real.log (2 * r + 2) ≤ (d + 1) * Real.log (2 * d + 2) :=
       mul_le_mul (by linarith) hLogLe (hLogTwo3.le.trans hLogTwoLe5) (by positivity)
     calc C₀ * (r + 1) * Real.log (2 * r + 2) = C₀ * ((r + 1) * Real.log (2 * r + 2)) := by ring
-      _ ≤ C₀ * ((d + 1) * Real.log (2 * d + 2)) := mul_le_mul_of_nonneg_left this hC0Pos3.le
+      _ ≤ C₀ * ((d + 1) * Real.log (2 * d + 2)) := mul_le_mul_of_nonneg_left this hThreshPos.le
       _ = C₀ * (d + 1) * Real.log (2 * d + 2) := by ring
   have hMulLogTwoLe3 : C₀ * (d + 1) * Real.log 2 ≤ m := by
     refine le_trans ?_ hm
@@ -163,11 +212,11 @@ theorem error_threshold_pos_and_bound (c η : ℝ) (hc : 0 < c) (hη : 0 < η) (
       have htT : max T 1 ≤ t := by
         have : max T 1 / Real.log 2 * Real.log 2 ≤ t :=
           le_trans (mul_le_mul_of_nonneg_right h5 hLogTwo3.le)
-            (le_trans (mul_le_mul_of_nonneg_left hLogTwoLe5 hC0Pos3.le) hC0LogLeT)
+            (le_trans (mul_le_mul_of_nonneg_left hLogTwoLe5 hThreshPos.le) hC0LogLeT)
         rwa [div_mul_cancel₀ _ hLogTwo3.ne'] at this
-      have hTBound12 : T ≤ t + 1 := by linarith [le_max_left T 1]
+      have hBigTLeSucc : T ≤ t + 1 := by linarith [le_max_left T 1]
       have hOneLeT : 1 ≤ t := le_trans (le_max_right T 1) htT
-      have := hT (t + 1) hTBound12
+      have := hT (t + 1) hBigTLeSucc
       simp only [id, Real.norm_eq_abs] at this
       rw [abs_of_nonneg (Real.log_nonneg (by linarith)), abs_of_nonneg (by linarith)] at this
       have : ε * 1 ≤ ε * t := mul_le_mul_of_nonneg_left hOneLeT hε0.le
@@ -204,10 +253,10 @@ private theorem card_fiber_classes_le (hD : ArchimedeanScaleBound) {K : Type} [F
       fun ω => Quotient.mk (archimedeanDyadicSetoid K) ω.2.2) ≤
       (⌊50 * Real.log N ^ 2 / θ ^ 2⌋₊ + 1) ^ Fintype.card (InfinitePlace K) := by
   set s := (A ×ˢ B ×ˢ C).filter fun ω => hasAllPlaceScales θ A B C ω.1 ω.2.1 ω.2.2 ∧ (ω.1 * ω.2.2, ω.2.1) = y
-  rcases s.eq_empty_or_nonempty with hs | ⟨sample, hMemS16⟩
+  rcases s.eq_empty_or_nonempty with hs | ⟨sample, hSampleMem⟩
   · rw [hs]; simp
-  obtain ⟨hyMem9, -, hy₀⟩ := (mem_filter.1 hMemS16)
-  obtain ⟨ha₀, hb₀, hc₀⟩ : sample.1 ∈ A ∧ sample.2.1 ∈ B ∧ sample.2.2 ∈ C := by simpa [mem_product] using hyMem9
+  obtain ⟨hSampleProdMem, -, hy₀⟩ := (mem_filter.1 hSampleMem)
+  obtain ⟨ha₀, hb₀, hc₀⟩ : sample.1 ∈ A ∧ sample.2.1 ∈ B ∧ sample.2.2 ∈ C := by simpa [mem_product] using hSampleProdMem
   have hfin := fun w => scale_differences_finite_and_bound hD θ hθ hThetaCondition A B C N hAN hBN hCN w ha₀ hb₀ hc₀
   let F : K → InfinitePlace K → ℤ := fun c w => ⌊Real.logb 2 (w c)⌋
   have h1 : #(s.image fun ω => Quotient.mk (archimedeanDyadicSetoid K) ω.2.2) ≤ #(s.image fun ω => F ω.2.2) := by
@@ -255,7 +304,7 @@ theorem error_threshold_le_quadratic (s : ℕ) (η : ℝ) (hEtaLeOne7 : η ≤ 1
   have hus : u ≤ s := by rw [hu, div_le_iff₀ hη]; linarith
   have hLogTwo3 := Real.log_two_gt_d9
   have hLogTwoPos : 0 < Real.log 2 := by linarith
-  have hLogThirtySixPos : Real.log 36 ≤ 35 := by have := Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 36); linarith
+  have hLogThirtySixLe : Real.log 36 ≤ 35 := by have := Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 36); linarith
   have hLogThirtySixNonneg : 0 ≤ Real.log 36 := Real.log_nonneg (by norm_num)
   have hLogTwoHundredOneLe : Real.log 201 ≤ 200 := by
     have := Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 201); linarith
@@ -274,7 +323,7 @@ theorem error_threshold_le_quadratic (s : ℕ) (η : ℝ) (hEtaLeOne7 : η ≤ 1
     have h2 : Real.log (201 * Real.exp a ^ 2) = Real.log 201 + 2 * a := by
       rw [Real.log_mul (by norm_num) (by positivity), Real.log_pow, Real.log_exp]; push_cast; ring
     linarith
-  have hLogNonneg71 : 0 ≤ Real.log (50 / (Real.exp (-a) / 2) ^ 2 + 1) := Real.log_nonneg (by
+  have hLogAddOneNonneg : 0 ≤ Real.log (50 / (Real.exp (-a) / 2) ^ 2 + 1) := Real.log_nonneg (by
     have : 0 ≤ 50 / (Real.exp (-a) / 2) ^ 2 := by positivity
     linarith)
   set L := Real.log (50 / (Real.exp (-a) / 2) ^ 2 + 1) with hLDef
@@ -289,7 +338,7 @@ theorem error_threshold_le_quadratic (s : ℕ) (η : ℝ) (hEtaLeOne7 : η ≤ 1
   have hmax : max ((6720 * u) ^ 2) 1 = (6720 * u) ^ 2 := max_eq_left (by nlinarith)
   rw [hmax]
   have hnum : 840 * u ^ 2 + 420 * u * L + (6720 * u) ^ 2 ≤ 47007240 * (s : ℝ) ^ 2 := by
-    have h1 : u * L ≤ s * (4400 * s) := mul_le_mul hus (hL.trans (by linarith)) hLogNonneg71 hs0
+    have h1 : u * L ≤ s * (4400 * s) := mul_le_mul hus (hL.trans (by linarith)) hLogAddOneNonneg hs0
     have h2 : u ^ 2 ≤ (s : ℝ) ^ 2 := pow_le_pow_left₀ (by linarith) hus 2
     nlinarith
   have hConstLe : (840 * u ^ 2 + 420 * u * L + (6720 * u) ^ 2) / Real.log 2 ≤ 4700724000 / 69 * (s : ℝ) ^ 2 := by
@@ -306,7 +355,7 @@ theorem error_threshold_le_quadratic (s : ℕ) (η : ℝ) (hEtaLeOne7 : η ≤ 1
 
 open ArchimedeanScaleDifferences ConditionalEntropyBounds in
 theorem archimedean_fiber_estimate : QuotientEntropyGivenProductBound := by
-  intro s η hEtaLeOne7 hOneLeEtaS K _ _ A B C N hA hB hC hN4 hC0Pos3 hAN hBN hCN hLogBound28 hsum
+  intro s η hEtaLeOne7 hOneLeEtaS K _ _ A B C N hA hB hC hZeroNotMemA hZeroNotMemC hAN hBN hCN hLogNGeScale hsum
   have hD : ArchimedeanScaleBound := complex_dyadic_counting_bound
   have hη : 0 < η := by
     have hs0 : (0 : ℝ) ≤ s := Nat.cast_nonneg s
@@ -329,9 +378,9 @@ theorem archimedean_fiber_estimate : QuotientEntropyGivenProductBound := by
     rw [hThetaDef, show 2 * (Real.exp (-(60 * Real.log 36 / η)) / 2) = Real.exp (-(60 * Real.log 36 / η)) by ring,
       one_div, ← Real.exp_neg, neg_neg, Real.log_exp]
   obtain ⟨-, hbound⟩ := error_threshold_pos_and_bound (50 / θ ^ 2) η (by positivity) hη hEtaLeOne7
-  have hBoundLe : errorThreshold (50 / θ ^ 2) η * (Module.finrank ℚ K + 1) * Real.log (2 * Module.finrank ℚ K + 2) ≤
+  have hThresholdLeLogN : errorThreshold (50 / θ ^ 2) η * (Module.finrank ℚ K + 1) * Real.log (2 * Module.finrank ℚ K + 2) ≤
       Real.log N := by
-    refine le_trans ?_ hLogBound28
+    refine le_trans ?_ hLogNGeScale
     have hd : (0 : ℝ) ≤ Module.finrank ℚ K + 1 := by positivity
     have hl : 0 ≤ Real.log (2 * Module.finrank ℚ K + 2) := Real.log_nonneg (by linarith)
     exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (error_threshold_le_quadratic s η hEtaLeOne7 hOneLeEtaS) hd) hl
@@ -345,7 +394,7 @@ theorem archimedean_fiber_estimate : QuotientEntropyGivenProductBound := by
     field_simp
     ring
   set μ := FiniteDistribution.uniform2 (A ×ˢ B ×ˢ C) with hμ
-  have hMain := prob_missing_place_scale_le hD η θ hη hThetaPos hThetaLt A B C N hA hB hC hC0Pos3 hAN hBN hCN hsum hPowLe
+  have hBadScaleProb := prob_missing_place_scale_le hD η θ hη hThetaPos hThetaLt A B C N hA hB hC hZeroNotMemC hAN hBN hCN hsum hPowLe
   set k := ⌊50 * Real.log N ^ 2 / θ ^ 2⌋₊ with hk
   set r := Fintype.card (InfinitePlace K) with hr
   have hCardLe : #(μ.supp.image fun ω => Quotient.mk (archimedeanDyadicSetoid K) ω.2.2) ≤ N := by
@@ -364,7 +413,7 @@ theorem archimedean_fiber_estimate : QuotientEntropyGivenProductBound := by
     rw [hr, InfinitePlace.card_eq_nrRealPlaces_add_nrComplexPlaces,
       ← InfinitePlace.card_add_two_mul_card_eq_rank]
     omega
-  have hfin := hbound (Module.finrank ℚ K) r (Real.log N) hrd hBoundLe
+  have hfin := hbound (Module.finrank ℚ K) r (Real.log N) hrd hThresholdLeLogN
   have hKLe : ((k + 1 : ℕ) : ℝ) ≤ 50 / θ ^ 2 * Real.log N ^ 2 + 1 := by
     push_cast
     have : (k : ℝ) ≤ 50 * Real.log N ^ 2 / θ ^ 2 := Nat.floor_le (by positivity)
@@ -375,7 +424,7 @@ theorem archimedean_fiber_estimate : QuotientEntropyGivenProductBound := by
     exact mul_le_mul_of_nonneg_left (Real.log_le_log (by positivity) hKLe) (Nat.cast_nonneg _)
   have hP : μ.hProb2 (fun ω => ¬ hasAllPlaceScales θ A B C ω.1 ω.2.1 ω.2.2) * Real.log N ≤
       (Module.finrank ℚ K + 1) * Real.exp (-(η / 4 * Real.log N)) * Real.log N := by
-    refine mul_le_mul_of_nonneg_right (hMain.trans ?_) hm0
+    refine mul_le_mul_of_nonneg_right (hBadScaleProb.trans ?_) hm0
     rw [Real.rpow_def_of_pos hNPos, show Real.log N * -(η / 4) = -(η / 4 * Real.log N) by ring]
     have : (r : ℝ) ≤ Module.finrank ℚ K := by exact_mod_cast hrd
     exact mul_le_mul_of_nonneg_right (by linarith) (Real.exp_pos _).le

@@ -1,6 +1,57 @@
 /- Reading edition
-Bounds a number field’s logarithmic discriminant using its degree and generator heights by
-spanning the field with short products and estimating their conjugates.
+P.M02774 · How do generator affine heights bound a number field's discriminant?
+
+This module proves DiscriminantBoundFromGenerators (P.M64160, source lines 70–72) in the sole
+public theorem log_discr_bound_of_generator_heights (w058425 : w333657, source lines 272–275).
+For r : ℕ, a number field K of degree d = finrank ℚ K ≤ r, k : ℕ, generators u : Fin k → K with
+IntermediateField.adjoin ℚ (Set.range u) = ⊤, and T ≥ 0 with affineHeight2 (u j) ≤ T for all j,
+the theorem proves
+  log |discr K| ≤ d * (4 * r² * T + 2 * r²).
+Height helpers (affineHeight2, mulHeight₁, exists_nat_le_mulHeight₁) enter via P.M64160.
+
+Supporting private declarations (lines 10–183):
+- productsUpTo (w748177, lines 10–12): inductively defines words of length ≤ n in v : Fin k → K,
+  starting from {1}.
+- norm_embedding_le_mul_height (w125495, lines 16–29): ‖σ x‖ ≤ mulHeight₁ x for every
+  σ : K →+* ℂ.
+- abs_discr_le_integral_basis_discr (w025407, lines 31–55): |discr K| ≤ |Algebra.discr ℚ b| for
+  any ℚ-basis b of K consisting of elements integral over ℤ.
+- abs_discr_le_of_embedding_bound (w292622, lines 57–78): if also ‖σ (b i)‖ ≤ M for all i and σ,
+  then |discr K| ≤ (d! * M^d)², using Algebra.discr_eq_det_embeddingsMatrixReindex_pow_two and
+  Matrix.det_le (without Hadamard's inequality).
+- Stabilization helpers: products_up_to_mono (w221780, lines 81–85),
+  is_integral_of_mem_products_up_to (w587420, lines 88–98), norm_embedding_product_le_pow
+  (w066817, lines 101–112), generator_mul_mem_next_span (w284334, lines 114–123),
+  span_eq_top_of_stabilization (w616300, lines 125–154), and span_products_finrank_sub_one
+  (w966677, lines 156–183), showing that Algebra.adjoin ℚ (Set.range v) = ⊤ implies
+  Submodule.span ℚ (productsUpTo v (d - 1)) = ⊤ because the span dimension jumps by at least 1
+  until it stabilizes at a subalgebra.
+
+Proof (lines 185–275):
+1. Clear denominators in log_discr_le_with_factorial (w861912, lines 185–260; lines 193–211).
+   Using exists_nat_le_mulHeight₁ (u j), pick n j ≠ 0 with n j ≤ mulHeight₁ (u j) ≤ exp(d * T)
+   such that v j = n j * u j is integral over ℤ. Then ‖σ (v j)‖ ≤ R := exp(2 * d * T) for every
+   σ : K →+* ℂ.
+2. Extract an integral basis (lines 212–238). Since each n j ≠ 0, v still generates K as a
+   ℚ-algebra; by w966677, productsUpTo v (d - 1) spans K, so exists_linearIndependent extracts a
+   ℚ-basis b of ℤ-integral elements satisfying ‖σ (b i)‖ ≤ R^(d - 1) ≤ R^d.
+3. Take logarithms (lines 239–260). Apply w292622 to get |discr K| ≤ (d! * (R^d)^d)², take logs
+   (using discr_ne_zero K), and rewrite 2 * (log d! + 2 * d³ * T) ≤ d * (4 * r² * T + 2 * log r!)
+   via 1 ≤ d ≤ r and T ≥ 0.
+4. Remove the factorial (lines 262–275). log_factorial_le_sq (w355891, lines 262–270) gives
+   log r! ≤ r * log r ≤ r² (via r! ≤ r^r and log r ≤ r - 1), finishing w058425.
+
+Hypotheses and boundary cases: r = 0 is vacuous because 1 ≤ d = finrank ℚ K (finrank_pos). In
+w355891, r = 0 gives log 1 = 0 ≤ 0. For k = 0 (e.g. K = ℚ, d = 1, T = 0, r = 1), productsUpTo v 0
+is {1} and both w966677 and w058425 hold.
+
+Small-case check: for K = ℚ(i) (d = 2, discr K = -4), k = 1, u = ![i], r = 2, and T = 0
+(mulHeight₁ i = 1, n = ![1], v = ![i], productsUpTo v 1 = {1, i}, R = 1), w292622 gives
+|-4| ≤ (2! * 1²)² = 4 (equality), w861912 gives log 4 ≈ 1.3863 ≤ 4 * log 2 ≈ 2.7726, and w058425
+gives log 4 ≤ 16.
+
+P.M05309 (ExplicitSumProductCorollaries) is the sole direct importer of this module and calls
+log_discr_bound_of_generator_heights (in energy_bound_with_five_level_tower).
 -/
 
 module
@@ -195,7 +246,7 @@ private theorem log_discr_le_with_factorial (r : ℕ) (K : Type) [Field K] [Numb
   set d := finrank ℚ K with hd
   have hdPos : 0 < d := finrank_pos
   have hdR : (0 : ℝ) < d := by exact_mod_cast hdPos
-  choose n hnPos13 hnle hHeightLe48 using fun j => exists_nat_le_mulHeight₁ (u j)
+  choose n hnNeZero hnle hvIntegral using fun j => exists_nat_le_mulHeight₁ (u j)
   set v : Fin k → K := fun j => (n j : K) * u j with hvDef
   have hH : ∀ j, mulHeight₁ (u j) ≤ Real.exp (d * T) := by
     intro j
@@ -205,7 +256,7 @@ private theorem log_discr_le_with_factorial (r : ℕ) (K : Type) [Field K] [Numb
     exact Real.exp_le_exp.2 (by rw [← logHeight₁_eq_log_mulHeight₁]; linarith)
   set R := Real.exp (2 * d * T) with hRDef
   have hR : 1 ≤ R := Real.one_le_exp (by positivity)
-  have hWitness : ∀ (σ : K →+* ℂ) j, ‖σ (v j)‖ ≤ R := by
+  have hvNormLe : ∀ (σ : K →+* ℂ) j, ‖σ (v j)‖ ≤ R := by
     intro σ j
     have h1 := norm_embedding_le_mul_height σ (u j)
     simp only [v, map_mul, map_natCast, norm_mul, Complex.norm_natCast]
@@ -222,25 +273,25 @@ private theorem log_discr_le_with_factorial (r : ℕ) (K : Type) [Field K] [Numb
     rw [eq_top_iff, ← htop]
     refine Algebra.adjoin_le ?_
     rintro _ ⟨j, rfl⟩
-    have hnj : (n j : K) ≠ 0 := by exact_mod_cast hnPos13 j
+    have hnj : (n j : K) ≠ 0 := by exact_mod_cast hnNeZero j
     have : u j = ((n j : ℚ)⁻¹ : ℚ) • v j := by
       rw [Algebra.smul_def, hvDef]
       simp only [map_inv₀, map_natCast]
       field_simp
     rw [this]
     exact Subalgebra.smul_mem _ (Algebra.subset_adjoin (Set.mem_range_self j)) _
-  obtain ⟨t, htSubset, hSpanEq2, hli⟩ := exists_linearIndependent ℚ (productsUpTo v (d - 1))
+  obtain ⟨t, htSubset, hBasisSpanEq, hli⟩ := exists_linearIndependent ℚ (productsUpTo v (d - 1))
   have hTopLeSpan : ⊤ ≤ Submodule.span ℚ (Set.range ((↑) : t → K)) := by
-    rw [Subtype.range_coe, hSpanEq2, span_products_finrank_sub_one v hadj]
+    rw [Subtype.range_coe, hBasisSpanEq, span_products_finrank_sub_one v hadj]
   let b := Basis.mk hli hTopLeSpan
   have : Finite t := Module.Finite.finite_basis b
   let : Fintype t := Fintype.ofFinite t
   have hIntegral : ∀ i, IsIntegral ℤ (b i) := fun i => by
     rw [Basis.mk_apply]
-    exact is_integral_of_mem_products_up_to (fun j => hHeightLe48 j) (htSubset i.2)
+    exact is_integral_of_mem_products_up_to (fun j => hvIntegral j) (htSubset i.2)
   have hEmbedNormLe : ∀ i (σ : K →+* ℂ), ‖σ (b i)‖ ≤ R ^ d := fun i σ => by
     rw [Basis.mk_apply]
-    exact (norm_embedding_product_le_pow hR σ (hWitness σ) (htSubset i.2)).trans (pow_le_pow_right₀ hR (Nat.sub_le d 1))
+    exact (norm_embedding_product_le_pow hR σ (hvNormLe σ) (htSubset i.2)).trans (pow_le_pow_right₀ hR (Nat.sub_le d 1))
   have hdisc := abs_discr_le_of_embedding_bound b hIntegral hEmbedNormLe
   have hpos : 0 < |(discr K : ℝ)| := abs_pos.2 (by exact_mod_cast discr_ne_zero K)
   have hLogLe := Real.log_le_log hpos hdisc

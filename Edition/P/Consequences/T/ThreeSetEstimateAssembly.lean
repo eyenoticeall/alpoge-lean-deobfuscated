@@ -1,6 +1,54 @@
 /- Reading edition
-Combines five auxiliary inputs for the three-set estimate using finite support of
-valuation orders, monotonicity of parameters and an elementary exponential inequality.
+P.M37201 · How do the five quantitative estimates assemble into local concentration?
+
+This module proves EntropyToObstructionReduction (P.M64160, source line 61) in the sole public
+theorem three_set_estimate_of_inputs (w294408 : w620573, source lines 47–158). It takes five
+inputs — ExplicitCopyEntropyBound, HasBoundedFibers, QuotientEntropyGivenProductBound,
+ValuationScaleOfCopySeparation, and ExplicitValuationClosenessBound — and deduces
+ObstructionOfSmallSumProduct (P.M64160, source lines 54–59): for n, u, R₀ : ℕ with
+expTower 3 (3 * 10⁸ * (n + 1)²) ≤ u and 1 ≤ R₀, a number field K with finrank ℚ K ≤ u, and
+nonempty A, B, C : Finset K with 0 ∉ A, 0 ∉ C, #A, #B, #C ≤ N,
+  2^((u + 2)³) * (10 * R₀)^(10 * (n + 1)) ≤ N,
+#(A + B) ≤ #A * #B * N^(-1/(n+1)), and #(A * C) ≤ #A * #C * N^(-1/(n+1)), there holds
+LocalConcentration K (1 / u) u R₀.
+
+Supporting private theorems (lines 16–45):
+- one_lt_of_log_pos (w404578, lines 16–21): 0 < WithZero.log y implies 1 < y.
+- finite_valuation_order_support (w449123, lines 23–35): {q | valuationOrder2 q x ≠ 0} is finite,
+  contained in the union of the supports of x and x⁻¹.
+- valuation_condition_mono (w594957, lines 37–42): LocalConcentration K κ K₁ R₀ is downward
+  monotone in κ and upward monotone in K₁.
+- two_pow_mul_le_of_add_le (w257056, lines 44–45): a + b ≤ c implies 2^a * b ≤ 2^c.
+
+Proof of three_set_estimate_of_inputs (lines 47–158):
+1. Parameters and tower inequalities (lines 50–95). Set s = 70 * (n + 1), t = 2^(16000 * s²),
+   m = (n + 1)², X = 3 * 10⁸ * (n + 1)², and η = 1 / (n + 1). From expTower 3 X = 2^(2^(2^X)) ≤ u,
+   derive 2 * 10¹² * m ≤ u, 2^(50 * s) * (120 * (n + 1)) ≤ u, t ≤ u, 2^(2^(200 * t³)) ≤ u, s ≤ t,
+   and 2^(50 * s) ≤ t, plus η / 70 * s = 1, 1 ≤ η / 70 * t, and 1 ≤ (1 / 2^(50 * s)) * t.
+2. Instantiate entropy and fiber inputs (lines 96–141). Feed (s, η / 70) into
+   ExplicitCopyEntropyBound and HasBoundedFibers to get CopyEntropyBound (η / 70) (1 / 2^(50 * s))
+   and CopySeparationOrVanishing (η / 70) (1 / t) t. Use the lower bound on N (with log 2 ≥ 1/2
+   and finrank ℚ K ≤ u) to check the threshold for QuotientEntropyGivenProductBound (line 134),
+   together with log (10 * R₀) ≤ η * log N / 10 and 60 / ((1 / 2^(50 * s)) * η) ≤ log N.
+3. Build P and find a stuck state (lines 142–151). Take the union of the finite valuation supports
+   of A ∪ C (via w449123) and insert one prime of 𝓞 K from RingOfIntegers.not_isField K so P is
+   nonempty. Apply exists_stable_state_of_small_growth (P.M26826) with archimedeanDyadicSetoid K
+   to obtain σ with σ.mu ≤ archimedeanDyadicSetoid K and σ.IsStuck P A B C (η / 70) (1 / 2^(50 * s))
+   R₀.
+4. Extract local concentration and relax constants (lines 152–158). Apply
+   local_concentration_of_stuck (P.M39317), supplying each bad prime q via
+   ValuationScaleOfCopySeparation and ExplicitValuationClosenessBound (lines 154–156), to get
+   LocalConcentration K (1 / 2^(2^(200 * t³))) t R₀; relax to (1 / u, u) via w594957.
+
+Hypotheses and boundary cases: n = 0 is allowed. 1 ≤ R₀ ensures 0 < 10 * R₀ when taking logs. In
+w449123, x = 0 has valuationOrder2 q 0 = 0 (since WithZero.log 0 = 0), so its support is empty.
+
+Small-case check: at n = 0, m = 1, s = 70, s² = 4900, t = 2^78,400,000, and X = 3 * 10⁸. Then
+8 + 3 * 16000 * 4900 = 235,200,008 ≤ 3 * 10⁸, 2^(50 * 70) = 2^3500 ≤ t, and
+4 * (10⁸ * 4900) = 1.96 * 10¹² ≤ 2 * 10¹² ≤ 2⁴¹ = 2,199,023,255,552, with η = 1 and η / 70 = 1/70.
+
+P.M05309 (ExplicitSumProductCorollaries) is the sole direct importer of this module and calls
+three_set_estimate_of_inputs.
 -/
 
 module
@@ -41,8 +89,8 @@ private theorem finite_valuation_order_support {K : Type} [Field K] [NumberField
 
 private theorem valuation_condition_mono {K : Type} [Field K] [NumberField K] {κ κ' K₁ K₁' : ℝ} {R₀ : ℕ} (hκ : κ' ≤ κ)
     (hK : K₁ ≤ K₁') (hT : LocalConcentration K κ K₁ R₀) : LocalConcentration K κ' K₁' R₀ := by
-  obtain ⟨T, wt, S, Δ, m, hPairingNeZero, hwt, hsum, hSchemeCriterion, hPowLe, hS⟩ := hT
-  refine ⟨T, wt, S, Δ, m, hPairingNeZero, hwt, hsum, hSchemeCriterion, hPowLe, fun q hq => ?_⟩
+  obtain ⟨T, wt, S, Δ, m, hClassesNonempty, hwt, hsum, hClassRatios, hLargeClassWeight, hS⟩ := hT
+  refine ⟨T, wt, S, Δ, m, hClassesNonempty, hwt, hsum, hClassRatios, hLargeClassWeight, fun q hq => ?_⟩
   obtain ⟨h1, h2, h3⟩ := hS q hq
   exact ⟨h1, h2.trans (mul_le_mul_of_nonneg_right hK (Nat.cast_nonneg _)), hκ.trans h3⟩
 
@@ -50,7 +98,7 @@ private theorem two_pow_mul_le_of_add_le {a b c : ℕ} (h : a + b ≤ c) : 2 ^ a
   (Nat.mul_le_mul_left _ Nat.lt_two_pow_self.le).trans (by rw [← pow_add]; exact Nat.pow_le_pow_right (by norm_num) h)
 
 theorem three_set_estimate_of_inputs : EntropyToObstructionReduction := by
-  intro hCopyEntropyInput patchState exists_dyadic_scale_sum_le exists_delta_and_scale hSumProductInput n u R₀ hu hR₀ K _ _ hHomogenizeMonicRelation A B C N hA hB hC hNonneg hCNonneg hAN hBN hScaled hN
+  intro hCopyEntropyInput hSepInput hFiberInput hValScaleInput hClosenessInput n u R₀ hu hR₀ K _ _ hDegreeLeU A B C N hA hB hC hZeroNotMemA hZeroNotMemC hAN hBN hCN hN
     hAB hAC
   obtain ⟨s, hs⟩ : ∃ s, s = 70 * (n + 1) := ⟨_, rfl⟩
   obtain ⟨t, ht⟩ : ∃ t, t = 2 ^ (16000 * s ^ 2) := ⟨_, rfl⟩
@@ -75,7 +123,7 @@ theorem three_set_estimate_of_inputs : EntropyToObstructionReduction := by
         _ ≤ 2 ^ X := Nat.pow_le_pow_right (by norm_num) (by rw [hSSqEq]; omega)
     exact (Nat.pow_le_pow_right (by norm_num) (Nat.pow_le_pow_right (by norm_num) h1)).trans hu
   have hst : s ≤ t := Nat.lt_two_pow_self.le.trans (ht ▸ Nat.pow_le_pow_right (by norm_num) (by rw [hSSqEq]; omega))
-  have hPowLeT3 : 2 ^ (50 * s) ≤ t := ht ▸ Nat.pow_le_pow_right (by norm_num) (by rw [hSSqEq]; omega)
+  have hTwoPowLeT : 2 ^ (50 * s) ≤ t := ht ▸ Nat.pow_le_pow_right (by norm_num) (by rw [hSSqEq]; omega)
   set η : ℝ := 1 / ((n : ℝ) + 1) with hη
   have hNCastNonneg : (0 : ℝ) ≤ n := Nat.cast_nonneg n
   have hEtaPos : 0 < η := by positivity
@@ -97,9 +145,9 @@ theorem three_set_estimate_of_inputs : EntropyToObstructionReduction := by
     have : η / 70 * t = t / s := by rw [hSCastEq, hη]; field_simp
     rw [this, le_div_iff₀ hs0, one_mul]; exact_mod_cast hst
   have hOneLeInvPowMulT : 1 ≤ 1 / 2 ^ (50 * s) * (t : ℝ) := by
-    rw [one_div_mul_eq_div, le_div_iff₀ (by positivity), one_mul]; exact_mod_cast hPowLeT3
+    rw [one_div_mul_eq_div, le_div_iff₀ (by positivity), one_mul]; exact_mod_cast hTwoPowLeT
   have hCopyBound : CopyEntropyBound (η / 70) (1 / 2 ^ (50 * s)) := hCopyEntropyInput s (η / 70) hEtaDivSeventyLeOne hOneLeEtaDivMulS
-  have hPatchBound2 : CopySeparationOrVanishing (η / 70) (1 / (t : ℝ)) t := by rw [hTCastEq]; exact patchState s (η / 70) hEtaDivSeventyLeOne hOneLeEtaDivMulS
+  have hCopySepBound : CopySeparationOrVanishing (η / 70) (1 / (t : ℝ)) t := by rw [hTCastEq]; exact hSepInput s (η / 70) hEtaDivSeventyLeOne hOneLeEtaDivMulS
   have hU : (1 : ℝ) ≤ u := by exact_mod_cast (Nat.one_le_two_pow.trans hY)
   have hTwoPowCubeLeN : 2 ^ (u + 2) ^ 3 ≤ N := (Nat.le_mul_of_pos_right _ (pow_pos (by omega) _)).trans hN
   have hScaledRPowLeN : (10 * R₀) ^ (10 * (n + 1)) ≤ N := (Nat.le_mul_of_pos_left _ (by positivity)).trans hN
@@ -118,7 +166,7 @@ theorem three_set_estimate_of_inputs : EntropyToObstructionReduction := by
   have hHalfULeLogN : (u : ℝ) / 2 ≤ Real.log N := by
     have h1 : (u : ℝ) + 2 ≤ ((u : ℝ) + 2) ^ 3 := le_self_pow₀ (by linarith) (by norm_num)
     linarith
-  have hd : (finrank ℚ K : ℝ) ≤ u := by exact_mod_cast hHomogenizeMonicRelation
+  have hd : (finrank ℚ K : ℝ) ≤ u := by exact_mod_cast hDegreeLeU
   have hFinrankNonneg : (0 : ℝ) ≤ finrank ℚ K := Nat.cast_nonneg _
   have hLogFinrankNonneg : 0 ≤ Real.log (2 * (finrank ℚ K : ℝ) + 2) := Real.log_nonneg (by linarith)
   have hLogFinrankLe : Real.log (2 * (finrank ℚ K : ℝ) + 2) ≤ 2 * u + 1 := by
@@ -136,7 +184,7 @@ theorem three_set_estimate_of_inputs : EntropyToObstructionReduction := by
       _ ≤ ((u : ℝ) + 2) / 4 * (2 * ((u : ℝ) + 2) ^ 2) := mul_le_mul hM hq (by positivity) (by positivity)
       _ = ((u : ℝ) + 2) ^ 3 / 2 := by ring
       _ ≤ Real.log N := hHalfCubeLeLogN
-  have hstart := exists_dyadic_scale_sum_le s η hEtaLeOne hOneLeEtaMulS K A B C N hA hB hC hNonneg hCNonneg hAN hBN hScaled hFinrankLogProductLeLogN hAB
+  have hstart := hFiberInput s η hEtaLeOne hOneLeEtaMulS K A B C N hA hB hC hZeroNotMemA hZeroNotMemC hAN hBN hCN hFinrankLogProductLeLogN hAB
   have hR : Real.log (10 * R₀) ≤ η * Real.log N / 10 := by
     rw [hη, one_div_mul_eq_div, div_div, le_div_iff₀ (by positivity)]; linarith
   have hInvEtaScaleLeLogN : 60 / (1 / 2 ^ (50 * s) * η) ≤ Real.log N := by
@@ -152,14 +200,14 @@ theorem three_set_estimate_of_inputs : EntropyToObstructionReduction := by
     intro q hq x hx
     by_contra h
     exact hq (mem_insert_of_mem (mem_biUnion.mpr ⟨x, hx, (Set.Finite.mem_toFinset _).mpr h⟩))
-  obtain ⟨σ, hStateSpec2, hσ⟩ := exists_stable_state_of_small_growth finite_entropy_laws sum_product_state_decomposition count2 η (1 / 2 ^ (50 * s)) R₀ K P A B C N (archimedeanDyadicSetoid K)
-    hEtaPos hEtaLeOne hInvPowPos hInvPowLeHalf hR₀ hA hB hC hNonneg hCNonneg hAN hBN hScaled hP hVanishOutsideP hR hInvEtaScaleLeLogN hstart hAB hAC
-  have hParameterResult := local_concentration_of_stuck (η / 70) (1 / 2 ^ (50 * s)) (1 / t) t (1 / 2 ^ 2 ^ (200 * t ^ 3)) R₀ K P A B C σ hInvPowPos hInvPowLeHalf hR₀
-    hB hC hNonneg hCNonneg hVanishOutsideP hStateSpec2 hσ fun q hq => by
-      obtain ⟨Δ, m', hΔ⟩ := exists_delta_and_scale (η / 70) (1 / 2 ^ (50 * s)) (1 / t) t hε0 hEtaDivSeventyLeOne (by positivity) hTCastPos hPatchBound2 R₀ K P
-        A B C σ hB hC hNonneg hCNonneg hσ q hq
-      exact ⟨Δ, m', hΔ, hSumProductInput t (η / 70) (1 / 2 ^ (50 * s)) hOneLeEtaDivMulT hOneLeInvPowMulT hCopyBound R₀ K P A B C σ hB hC hCNonneg hσ q hq Δ m' hΔ⟩
-  refine valuation_condition_mono ?_ (by exact_mod_cast hTLeU) hParameterResult
+  obtain ⟨σ, hMuLeDyadic, hσ⟩ := exists_stable_state_of_small_growth finite_entropy_laws sum_product_state_decomposition count2 η (1 / 2 ^ (50 * s)) R₀ K P A B C N (archimedeanDyadicSetoid K)
+    hEtaPos hEtaLeOne hInvPowPos hInvPowLeHalf hR₀ hA hB hC hZeroNotMemA hZeroNotMemC hAN hBN hCN hP hVanishOutsideP hR hInvEtaScaleLeLogN hstart hAB hAC
+  have hLocalConc := local_concentration_of_stuck (η / 70) (1 / 2 ^ (50 * s)) (1 / t) t (1 / 2 ^ 2 ^ (200 * t ^ 3)) R₀ K P A B C σ hInvPowPos hInvPowLeHalf hR₀
+    hB hC hZeroNotMemA hZeroNotMemC hVanishOutsideP hMuLeDyadic hσ fun q hq => by
+      obtain ⟨Δ, m', hΔ⟩ := hValScaleInput (η / 70) (1 / 2 ^ (50 * s)) (1 / t) t hε0 hEtaDivSeventyLeOne (by positivity) hTCastPos hCopySepBound R₀ K P
+        A B C σ hB hC hZeroNotMemA hZeroNotMemC hσ q hq
+      exact ⟨Δ, m', hΔ, hClosenessInput t (η / 70) (1 / 2 ^ (50 * s)) hOneLeEtaDivMulT hOneLeInvPowMulT hCopyBound R₀ K P A B C σ hB hC hZeroNotMemC hσ q hq Δ m' hΔ⟩
+  refine valuation_condition_mono ?_ (by exact_mod_cast hTLeU) hLocalConc
   exact one_div_le_one_div_of_le (by positivity) (by exact_mod_cast hDoublePowTCubeLeU)
 
 end ArithmeticResults.SumProduct2.ExplicitConstantsForm2

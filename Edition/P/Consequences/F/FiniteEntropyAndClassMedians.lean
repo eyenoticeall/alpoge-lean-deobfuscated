@@ -1,7 +1,63 @@
 /- Reading edition
-Establishes entropy identities for finite distributions and products, constructs integer
-medians within equivalence classes, and derives conditional entropy alternatives for
-binary observations.
+P.M44150 · How do class medians turn a stuck state and a bad prime into valuation spread?
+
+This module proves ValuationScaleOfCopySeparation (P.M64160, source lines 42–46) in the main
+theorem class_median_entropy_result (w693658 : w401329, source lines 401–523). Given ε, κ, κ₁,
+K₁ : ℝ with 0 < ε ≤ 1, 0 < κ₁, 0 < K₁, an instance of CopySeparationOrVanishing ε κ₁ K₁, a number
+field K, R₀ : ℕ, finite sets P of height-one primes of 𝓞 K and A, B, C : Finset K with B, C
+nonempty and 0 ∉ A, 0 ∉ C, a stuck state σ : SumProductState K, and q ∈ σ.badPrimes2 P C, the
+theorem produces Δ : ℕ and m : K → ℤ satisfying σ.HasValuationSpread B C q Δ m K₁ κ₁.
+
+Note on external naming: abelianProd denotes the independent product of two finite distributions,
+σ.extendedGroupLaw B C is the uniform distribution on σ.A' ×ˢ B ×ˢ C, and σ.hIncl sends (a, b, c)
+to (a * c, Quotient.mk σ.lam a, Quotient.mk σ.mu c).
+
+Supporting declarations:
+- Finite distribution lemmas (lines 15–141): entropy_eq_sum_over_support (w915344, lines 15–23),
+  entropy_eq_of_mutual_determination (w860075, lines 25–32), conditional_entropy_refinement_diff
+  (w024483, lines 34–61), probability, uniform, and product-distribution helpers (lines 63–131),
+  and holds_on_support_of_prob_one (w101446, lines 133–141).
+- Integer medians (lines 145–215): exists_integer_median (w791088, lines 145–175), integerMedian
+  (w897193, line 177), class_median_eq_of_rel (w497486, lines 179–182), and
+  class_median_tail_prob_le_half (w825427, lines 184–215).
+- valuation_order_mul (v232594, lines 217–221) gives additivity of valuationOrder2 on products of
+  nonzero elements; quotient_inf_ker_eq_iff (w403316, lines 223–226) splits equivalence modulo
+  r ⊓ Setoid.ker f.
+- Stuck-state alternatives (lines 232–391): state_comparison_of_same_subset (w499633,
+  lines 241–244) evaluates SumProductState.mean2 when the second piece is empty. For any predicate
+  bit : K → Prop, first_bit_cond_entropy_alternative (w396482, lines 246–312) refines σ.lam by
+  Setoid.ker bit alone and gets exact equality for the distancePotential drop (using 0 ∉ C and
+  mul_right_cancel₀ on line 267 to recover a from c and a * c, and not needing 0 < ε). By contrast,
+  third_bit_cond_entropy_alternative (w465819, lines 314–391) refines both σ.mu and σ.F (via
+  Setoid.comap Prod.snd (Setoid.ker bit)) to preserve IsStandard, omits 0 ∉ C, and uses 0 < ε
+  because the distancePotential drop is only ≥ after discarding the nonnegative term
+  H(a * c | σ.F) - H(a * c | σ.F') (lines 367–381, 389).
+
+Proof of class_median_entropy_result (lines 401–523):
+1. Factor σ.extendedGroupLaw B C as (uniform2 σ.A').abelianProd μ₂ with
+   μ₂ = (uniform2 B).abelianProd (uniform2 C), define lamMedian on σ.A' and muMedian on C via
+   integerMedian of valuationOrder2 q on each σ.lam- or σ.mu-class, and check the two half-mass
+   median tail bounds (lines 407–426).
+2. Using valuation_order_mul (with 0 ∉ A and 0 ∉ C; write ord_q for valuationOrder2 q), show
+   σ.hIncl determines the σ.lam-class of a, the σ.mu-class of c, and
+   (ord_q a - lamMedian a) + (ord_q c - muMedian c) (lines 427–445).
+3. Transfer the threshold-bit entropy alternatives from w396482 and w465819 to uniform2 σ.A' and
+   μ₂, and invoke CopySeparationOrVanishing ε κ₁ K₁ (lines 446–479).
+4. Split on the disjunction (lines 480–523): probability-1 vanishing implies ord_q equals the
+   class median everywhere on σ.A' and C (via w101446), contradicting q ∈ σ.badPrimes2 P C
+   (lines 480–503); the separation branch returns (Δ, muMedian), drops the nonnegative first-term
+   expectation (lines 505–516), and cancels muMedian on equal σ.mu-classes in the copy filtration
+   over σ.hIncl (lines 517–523).
+
+Hypotheses and boundary cases: ε ≤ 1, 0 < κ₁, and 0 < K₁ are inherited from
+ValuationScaleOfCopySeparation and unused inside w693658. In w791088, s = ∅ returns median 0
+(lines 147–148). In w693658, σ.A'.Nonempty is pulled from σ.IsStuck.1.2.1 (line 404).
+
+Small-case check: in exists_integer_median on s = {0, 1} with f = ![1, 3], the candidate set is
+T = {1, 3} with minimum 1, giving 2 * #{i | 1 < f i} = 2 * 1 ≤ 2 and 2 * #{i | f i < 1} = 0 ≤ 2.
+
+P.M05309 (ExplicitSumProductCorollaries) is the sole direct importer of this module and calls
+class_median_entropy_result (the only public declaration).
 -/
 
 module
@@ -34,7 +90,7 @@ private lemma entropy_eq_of_mutual_determination (μ : FiniteDistribution Ω) (X
   refine sum_congr rfl fun ω hω => ?_
   have : (μ.hProb2 fun ω' => X ω' = X ω) = μ.hProb2 fun ω' => Y ω' = Y ω := by
     unfold hProb2
-    rw [filter_congr fun ω' hOmegaMem19 => ⟨h₁ ω' hOmegaMem19 ω hω, h₂ ω' hOmegaMem19 ω hω⟩]
+    rw [filter_congr fun ω' hOmegaPrimeMem => ⟨h₁ ω' hOmegaPrimeMem ω hω, h₂ ω' hOmegaPrimeMem ω hω⟩]
   rw [this]
 
 private lemma conditional_entropy_refinement_diff (μ : FiniteDistribution Ω) (X : Ω → α) (W : Ω → β) (W' : Ω → β') (Z : Ω → γ)
@@ -42,27 +98,27 @@ private lemma conditional_entropy_refinement_diff (μ : FiniteDistribution Ω) (
     (h₃ : μ.IsDeterminedBy (fun ω => (W ω, Z ω)) W') : μ.condEntropy X W - μ.condEntropy X W' = μ.condEntropy Z W := by
   unfold condEntropy
   have e₁ : μ.partitionEntropy (fun ω => (X ω, W ω)) = μ.partitionEntropy fun ω => (X ω, W ω, Z ω) :=
-    entropy_eq_of_mutual_determination _ _ _ (fun ω hω ω' hOmegaMem19 h => by
+    entropy_eq_of_mutual_determination _ _ _ (fun ω hω ω' hOmegaPrimeMem h => by
         simp only [Prod.mk.injEq] at h ⊢
-        exact ⟨h.1, h.2, h₁ ω hω ω' hOmegaMem19 (by simp only [Prod.mk.injEq]; exact ⟨h.1, h.2⟩)⟩)
+        exact ⟨h.1, h.2, h₁ ω hω ω' hOmegaPrimeMem (by simp only [Prod.mk.injEq]; exact ⟨h.1, h.2⟩)⟩)
       fun ω _ ω' _ h => by simp only [Prod.mk.injEq] at h ⊢; exact ⟨h.1, h.2.1⟩
   have e₂ : μ.partitionEntropy (fun ω => (X ω, W' ω)) = μ.partitionEntropy fun ω => (X ω, W ω, Z ω) :=
-    entropy_eq_of_mutual_determination _ _ _ (fun ω hω ω' hOmegaMem19 h => by
+    entropy_eq_of_mutual_determination _ _ _ (fun ω hω ω' hOmegaPrimeMem h => by
         simp only [Prod.mk.injEq] at h ⊢
-        have h' := h₂ ω hω ω' hOmegaMem19 h.2
+        have h' := h₂ ω hω ω' hOmegaPrimeMem h.2
         simp only [Prod.mk.injEq] at h'
         exact ⟨h.1, h'⟩)
-      fun ω hω ω' hOmegaMem19 h => by
+      fun ω hω ω' hOmegaPrimeMem h => by
         simp only [Prod.mk.injEq] at h ⊢
-        exact ⟨h.1, h₃ ω hω ω' hOmegaMem19 (by simp only [Prod.mk.injEq]; exact ⟨h.2.1, h.2.2⟩)⟩
+        exact ⟨h.1, h₃ ω hω ω' hOmegaPrimeMem (by simp only [Prod.mk.injEq]; exact ⟨h.2.1, h.2.2⟩)⟩
   have e₃ : μ.partitionEntropy W' = μ.partitionEntropy fun ω => (Z ω, W ω) :=
-    entropy_eq_of_mutual_determination _ _ _ (fun ω hω ω' hOmegaMem19 h => by
-        have h' := h₂ ω hω ω' hOmegaMem19 h
+    entropy_eq_of_mutual_determination _ _ _ (fun ω hω ω' hOmegaPrimeMem h => by
+        have h' := h₂ ω hω ω' hOmegaPrimeMem h
         simp only [Prod.mk.injEq] at h' ⊢
         exact ⟨h'.2, h'.1⟩)
-      fun ω hω ω' hOmegaMem19 h => by
+      fun ω hω ω' hOmegaPrimeMem h => by
         simp only [Prod.mk.injEq] at h
-        exact h₃ ω hω ω' hOmegaMem19 (by simp only [Prod.mk.injEq]; exact ⟨h.2, h.1⟩)
+        exact h₃ ω hω ω' hOmegaPrimeMem (by simp only [Prod.mk.injEq]; exact ⟨h.2, h.1⟩)
   rw [e₁, e₂, e₃]
   ring
 
@@ -254,12 +310,12 @@ private lemma first_bit_cond_entropy_alternative (hL : EntropyBasics) {ε κ : �
     (σ.extendedGroupLaw B C).condEntropy (fun ω => bit ω.1) (fun ω => Quotient.mk σ.lam ω.1) = 0 ∨
       ε * (σ.extendedGroupLaw B C).condEntropy (fun ω => bit ω.1) (fun ω => Quotient.mk σ.lam ω.1) <
         (σ.extendedGroupLaw B C).condEntropy (fun ω => bit ω.1) σ.hIncl := by
-  obtain ⟨hWitness, -, -, hnc⟩ := hst
-  have hApplyMain := triple_law_is_probability hWitness.2.1 hB hC
-  have hG := (hL (σ.extendedGroupLaw B C) (fun ω => bit ω.1) (fun ω => Quotient.mk σ.lam ω.1) (fun ω => bit ω.1) hApplyMain).1
+  obtain ⟨hStateStandard, -, -, hnc⟩ := hst
+  have hLawProb := triple_law_is_probability hStateStandard.2.1 hB hC
+  have hG := (hL (σ.extendedGroupLaw B C) (fun ω => bit ω.1) (fun ω => Quotient.mk σ.lam ω.1) (fun ω => bit ω.1) hLawProb).1
   by_contra hcon
   push Not at hcon
-  obtain ⟨hBitDet, hle⟩ := hcon
+  obtain ⟨hBitEntropyNeZero, hle⟩ := hcon
   have hCostDiff : σ.transferCost P B C - SumProductState.transferCost P B C {σ with lam := σ.lam ⊓ Setoid.ker bit} =
       (σ.extendedGroupLaw B C).condEntropy (fun ω => bit ω.1) σ.hIncl := by
     have h := FiniteDistribution.conditional_entropy_refinement_diff (σ.extendedGroupLaw B C) (fun ω => ω.2.2) σ.hIncl
@@ -308,36 +364,36 @@ private lemma first_bit_cond_entropy_alternative (hL : EntropyBasics) {ε κ : �
         (σ.extendedGroupLaw B C).condEntropy (fun ω => ω.1 * ω.2.2) (fun ω => Quotient.mk σ.F (ω.1, ω.2.2))) = _
     ring
   apply hnc {σ with lam := σ.lam ⊓ Setoid.ker bit} {σ with A' := ∅}
-  refine ⟨⟨hWitness, Or.inl rfl, disjoint_empty_right _, union_empty _, ?_⟩, ?_, Or.inl ?_⟩
+  refine ⟨⟨hStateStandard, Or.inl rfl, disjoint_empty_right _, union_empty _, ?_⟩, ?_, Or.inl ?_⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨⟨le_rfl, inf_le_left, le_rfl, le_rfl⟩, le_rfl, le_rfl, le_rfl, le_rfl⟩
-  · rw [state_comparison_of_same_subset (σ := σ) {σ with lam := σ.lam ⊓ Setoid.ker bit} _ rfl hWitness.2.1,
-      state_comparison_of_same_subset (σ := σ) {σ with lam := σ.lam ⊓ Setoid.ker bit} _ rfl hWitness.2.1, hCostDiff, hWeightDiff]
+  · rw [state_comparison_of_same_subset (σ := σ) {σ with lam := σ.lam ⊓ Setoid.ker bit} _ rfl hStateStandard.2.1,
+      state_comparison_of_same_subset (σ := σ) {σ with lam := σ.lam ⊓ Setoid.ker bit} _ rfl hStateStandard.2.1, hCostDiff, hWeightDiff]
     exact hle
-  · rw [state_comparison_of_same_subset (σ := σ) {σ with lam := σ.lam ⊓ Setoid.ker bit} _ rfl hWitness.2.1]
-    linarith [lt_of_le_of_ne hG (Ne.symm hBitDet)]
+  · rw [state_comparison_of_same_subset (σ := σ) {σ with lam := σ.lam ⊓ Setoid.ker bit} _ rfl hStateStandard.2.1]
+    linarith [lt_of_le_of_ne hG (Ne.symm hBitEntropyNeZero)]
 
 private lemma third_bit_cond_entropy_alternative (hL : EntropyBasics) {ε κ : ℝ} {R₀ : ℕ} (hε : 0 < ε) (hst : σ.IsStuck P A B C ε κ R₀)
     (hB : B.Nonempty) (hC : C.Nonempty) (bit : K → Prop) :
     (σ.extendedGroupLaw B C).condEntropy (fun ω => bit ω.2.2) (fun ω => Quotient.mk σ.mu ω.2.2) = 0 ∨
       ε * (σ.extendedGroupLaw B C).condEntropy (fun ω => bit ω.2.2) (fun ω => Quotient.mk σ.mu ω.2.2) <
         (σ.extendedGroupLaw B C).condEntropy (fun ω => bit ω.2.2) σ.hIncl := by
-  obtain ⟨hWitness, -, -, hnc⟩ := hst
-  have hApplyMain := triple_law_is_probability hWitness.2.1 hB hC
+  obtain ⟨hStateStandard, -, -, hnc⟩ := hst
+  have hLawProb := triple_law_is_probability hStateStandard.2.1 hB hC
   have hG := (hL (σ.extendedGroupLaw B C) (fun ω => bit ω.2.2) (fun ω => Quotient.mk σ.mu ω.2.2) (fun ω => bit ω.2.2)
-    hApplyMain).1
+    hLawProb).1
   by_contra hcon
   push Not at hcon
-  obtain ⟨hBitDet, hle⟩ := hcon
+  obtain ⟨hBitEntropyNeZero, hle⟩ := hcon
   have hRefinedValid : SumProductState.IsStandard P A C
       {σ with mu := σ.mu ⊓ Setoid.ker bit, F := σ.F ⊓ Setoid.comap Prod.snd (Setoid.ker bit)} := by
-    refine ⟨hWitness.1, hWitness.2.1, fun a ha a' ha' c hc c' hc' h => ?_, fun a ha a' ha' c hc c' hc' hz hm => ?_,
+    refine ⟨hStateStandard.1, hStateStandard.2.1, fun a ha a' ha' c hc c' hc' h => ?_, fun a ha a' ha' c hc c' hc' hz hm => ?_,
       fun a ha a' ha' c hc hres => ?_⟩
     · have h' := Setoid.inf_iff_and.1 h
-      exact Setoid.inf_iff_and.2 ⟨hWitness.2.2.1 a ha a' ha' c hc c' hc' h'.1, h'.2⟩
+      exact Setoid.inf_iff_and.2 ⟨hStateStandard.2.2.1 a ha a' ha' c hc c' hc' h'.1, h'.2⟩
     · have hm' := Setoid.inf_iff_and.1 hm
-      exact Setoid.inf_iff_and.2 ⟨hWitness.2.2.2.1 a ha a' ha' c hc c' hc' hz hm'.1, hm'.2⟩
-    · exact Setoid.inf_iff_and.2 ⟨hWitness.2.2.2.2 a ha a' ha' c hc hres, (Setoid.ker_def.2 rfl : (Setoid.ker bit).r c c)⟩
+      exact Setoid.inf_iff_and.2 ⟨hStateStandard.2.2.2.1 a ha a' ha' c hc c' hc' hz hm'.1, hm'.2⟩
+    · exact Setoid.inf_iff_and.2 ⟨hStateStandard.2.2.2.2 a ha a' ha' c hc hres, (Setoid.ker_def.2 rfl : (Setoid.ker bit).r c c)⟩
   have hCostDiff : σ.transferCost P B C - SumProductState.transferCost P B C
       {σ with mu := σ.mu ⊓ Setoid.ker bit, F := σ.F ⊓ Setoid.comap Prod.snd (Setoid.ker bit)} =
       (σ.extendedGroupLaw B C).condEntropy (fun ω => bit ω.2.2) σ.hIncl := by
@@ -371,7 +427,7 @@ private lemma third_bit_cond_entropy_alternative (hL : EntropyBasics) {ε κ : �
       (fun ω _ ω' _ h => by simp only [quotient_inf_ker_eq_iff] at h; simp only [Prod.mk.injEq]; exact h)
       (fun ω _ ω' _ h => by simp only [Prod.mk.injEq] at h; simp only [quotient_inf_ker_eq_iff]; exact h)
     have hF := (hL (σ.extendedGroupLaw B C) (fun ω => ω.1 * ω.2.2) (fun ω => Quotient.mk σ.F (ω.1, ω.2.2))
-      (fun ω => Quotient.mk (σ.F ⊓ Setoid.comap Prod.snd (Setoid.ker bit)) (ω.1, ω.2.2)) hApplyMain).2.2.2.1
+      (fun ω => Quotient.mk (σ.F ⊓ Setoid.comap Prod.snd (Setoid.ker bit)) (ω.1, ω.2.2)) hLawProb).2.2.2.1
       (fun ω _ ω' _ h => Quotient.sound (Setoid.inf_iff_and.1 (Quotient.exact h)).1)
     show _ ≤ (σ.extendedGroupLaw B C).condEntropy (fun ω => ω.1) (fun ω => localBallFamily P σ.n ω.1) +
         (σ.extendedGroupLaw B C).condEntropy (fun ω => ω.2.1) (fun ω => localBallFamily P σ.n ω.2.1) +
@@ -391,10 +447,10 @@ private lemma third_bit_cond_entropy_alternative (hL : EntropyBasics) {ε κ : �
   refine ⟨⟨hRefinedValid, Or.inl rfl, disjoint_empty_right _, union_empty _, ?_⟩, ?_, Or.inl ?_⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
     exact ⟨⟨le_rfl, le_rfl, inf_le_left, inf_le_left⟩, le_rfl, le_rfl, le_rfl, le_rfl⟩
-  · rw [state_comparison_of_same_subset (σ := σ) τ _ rfl hWitness.2.1, state_comparison_of_same_subset (σ := σ) τ _ rfl hWitness.2.1, hCostDiff]
+  · rw [state_comparison_of_same_subset (σ := σ) τ _ rfl hStateStandard.2.1, state_comparison_of_same_subset (σ := σ) τ _ rfl hStateStandard.2.1, hCostDiff]
     exact hle.trans (mul_le_mul_of_nonneg_left hWeightDiff hε.le)
-  · rw [state_comparison_of_same_subset (σ := σ) τ _ rfl hWitness.2.1]
-    linarith [lt_of_le_of_ne hG (Ne.symm hBitDet)]
+  · rw [state_comparison_of_same_subset (σ := σ) τ _ rfl hStateStandard.2.1]
+    linarith [lt_of_le_of_ne hG (Ne.symm hBitEntropyNeZero)]
 
 end SumProductState
 
@@ -405,14 +461,14 @@ open Finset Real NumberField IsDedekindDomain
 open scoped Classical
 
 theorem class_median_entropy_result : ValuationScaleOfCopySeparation := by
-  intro ε κ κ₁ K₁ hε hKappaLeOne hκ₁ hK₁ hB R₀ K _ _ P A B C σ hBNonempty hMapNeZero hU0Lt hZeroNotMem2 hst q hq
+  intro ε κ κ₁ K₁ hε hEpsLeOne hκ₁ hK₁ hB R₀ K _ _ P A B C σ hBNonempty hCNonempty hZeroNotMemA hZeroNotMem2 hst q hq
   have hL : EntropyBasics := finite_entropy_laws
   have hA := hst.1.2.1
   have hsA : ∑ a ∈ σ.A', (FiniteDistribution.uniform2 σ.A').w a = 1 := (FiniteDistribution.uniform_is_probability hA).2
   have hsB : ∑ b ∈ B, (FiniteDistribution.uniform2 B).w b = 1 := (FiniteDistribution.uniform_is_probability hBNonempty).2
-  have hStateFact := SumProductState.triple_law_eq_product (σ := σ) (B := B) (C := C)
+  have hTripleLawProd := SumProductState.triple_law_eq_product (σ := σ) (B := B) (C := C)
   set μ₂ := (FiniteDistribution.uniform2 B).abelianProd (FiniteDistribution.uniform2 C) with hμ₂
-  have hMuTwoProb : μ₂.IsProbability := FiniteDistribution.prod_is_probability (FiniteDistribution.uniform_is_probability hBNonempty) (FiniteDistribution.uniform_is_probability hMapNeZero)
+  have hMuTwoProb : μ₂.IsProbability := FiniteDistribution.prod_is_probability (FiniteDistribution.uniform_is_probability hBNonempty) (FiniteDistribution.uniform_is_probability hCNonempty)
   set lamMedian : K → ℤ := fun a => integerMedian (σ.A'.filter (σ.lam.r a ·)) (valuationOrder2 q) with hLamMedianDef
   set muMedian : K → ℤ := fun c => integerMedian (C.filter (σ.mu.r c ·)) (valuationOrder2 q) with hMuMedianDef
   have hLamSign : ∀ (l : Quotient σ.lam) (s : ℤ), s = 1 ∨ s = -1 →
@@ -430,15 +486,15 @@ theorem class_median_entropy_result : ValuationScaleOfCopySeparation := by
       FiniteDistribution.prod_prob_snd _ _ hsB fun c => Quotient.mk σ.mu c = l
     rw [e₁, e₂]
     exact class_median_tail_prob_le_half C σ.mu (valuationOrder2 q) l s hs
-  have hNonzero : ∀ x ∈ σ.A', x ≠ 0 := fun x hx h0 => hU0Lt (by rw [← h0]; exact hst.1.1 hx)
+  have hNonzero : ∀ x ∈ σ.A', x ≠ 0 := fun x hx h0 => hZeroNotMemA (by rw [← h0]; exact hst.1.1 hx)
   have hCNeZero : ∀ x ∈ C, x ≠ 0 := fun x hx h0 => hZeroNotMem2 (by rw [← h0]; exact hx)
-  have hMeasureEq : ((FiniteDistribution.uniform2 σ.A').abelianProd μ₂).IsDeterminedBy σ.hIncl
+  have hDeterminedByIncl : ((FiniteDistribution.uniform2 σ.A').abelianProd μ₂).IsDeterminedBy σ.hIncl
       (fun ω => (Quotient.mk σ.lam ω.1, Quotient.mk σ.mu ω.2.2, valuationOrder2 q ω.1 - lamMedian ω.1 +
           (valuationOrder2 q ω.2.2 - muMedian ω.2.2))) := by
-    rw [← hStateFact]
-    intro ω hω ω' hOmegaMem19 h
+    rw [← hTripleLawProd]
+    intro ω hω ω' hOmegaPrimeMem h
     obtain ⟨ha, -, hc⟩ := SumProductState.mem_factors_of_mem_support hω
-    obtain ⟨ha', -, hc'⟩ := SumProductState.mem_factors_of_mem_support hOmegaMem19
+    obtain ⟨ha', -, hc'⟩ := SumProductState.mem_factors_of_mem_support hOmegaPrimeMem
     simp only [SumProductState.hIncl, Prod.mk.injEq] at h
     obtain ⟨hz, hl, hm⟩ := h
     have hSumEq : valuationOrder2 q ω.1 + valuationOrder2 q ω.2.2 = valuationOrder2 q ω'.1 + valuationOrder2 q ω'.2.2 := by
@@ -449,55 +505,55 @@ theorem class_median_entropy_result : ValuationScaleOfCopySeparation := by
     refine ⟨hl, hm, ?_⟩
     rw [hLamMedEq, hMuMedEq]
     linarith
-  have hSignBound : ∀ (s : ℤ) (ρ : ℝ), s = 1 ∨ s = -1 → 0 < ρ →
+  have hLamEntropyAlt : ∀ (s : ℤ) (ρ : ℝ), s = 1 ∨ s = -1 → 0 < ρ →
       (FiniteDistribution.uniform2 σ.A').condEntropy (fun a => ρ < ((s * (valuationOrder2 q a - lamMedian a) : ℤ) : ℝ))
           (fun a => Quotient.mk σ.lam a) = 0 ∨
         ε * (FiniteDistribution.uniform2 σ.A').condEntropy (fun a => ρ < ((s * (valuationOrder2 q a - lamMedian a) : ℤ) : ℝ))
           (fun a => Quotient.mk σ.lam a) <
           ((FiniteDistribution.uniform2 σ.A').abelianProd μ₂).condEntropy (fun ω => ρ < ((s * (valuationOrder2 q ω.1 - lamMedian ω.1) : ℤ) : ℝ)) σ.hIncl := by
     intro s ρ _ _
-    have h := SumProductState.first_bit_cond_entropy_alternative hL hst hZeroNotMem2 hBNonempty hMapNeZero fun a => ρ < ((s * (valuationOrder2 q a - lamMedian a) : ℤ) : ℝ)
+    have h := SumProductState.first_bit_cond_entropy_alternative hL hst hZeroNotMem2 hBNonempty hCNonempty fun a => ρ < ((s * (valuationOrder2 q a - lamMedian a) : ℤ) : ℝ)
     have e₁ : (σ.extendedGroupLaw B C).condEntropy (fun ω => ρ < ((s * (valuationOrder2 q ω.1 - lamMedian ω.1) : ℤ) : ℝ))
         (fun ω => Quotient.mk σ.lam ω.1) = (FiniteDistribution.uniform2 σ.A').condEntropy
           (fun a => ρ < ((s * (valuationOrder2 q a - lamMedian a) : ℤ) : ℝ)) (fun a => Quotient.mk σ.lam a) := by
-      rw [hStateFact]
+      rw [hTripleLawProd]
       exact FiniteDistribution.prod_cond_entropy_fst (FiniteDistribution.uniform2 σ.A') μ₂ hMuTwoProb.2 (fun a => ρ < ((s * (valuationOrder2 q a - lamMedian a) : ℤ) : ℝ))
         (fun a => Quotient.mk σ.lam a)
-    rw [e₁, hStateFact] at h
+    rw [e₁, hTripleLawProd] at h
     exact h
-  have hSignBound2 : ∀ (s : ℤ) (ρ : ℝ), s = 1 ∨ s = -1 → 0 < ρ →
+  have hMuEntropyAlt : ∀ (s : ℤ) (ρ : ℝ), s = 1 ∨ s = -1 → 0 < ρ →
       μ₂.condEntropy (fun p => ρ < ((s * (valuationOrder2 q p.2 - muMedian p.2) : ℤ) : ℝ)) (fun p => Quotient.mk σ.mu p.2) = 0 ∨
         ε * μ₂.condEntropy (fun p => ρ < ((s * (valuationOrder2 q p.2 - muMedian p.2) : ℤ) : ℝ)) (fun p => Quotient.mk σ.mu p.2) <
           ((FiniteDistribution.uniform2 σ.A').abelianProd μ₂).condEntropy
             (fun ω => ρ < ((s * (valuationOrder2 q ω.2.2 - muMedian ω.2.2) : ℤ) : ℝ)) σ.hIncl := by
     intro s ρ _ _
-    have h := SumProductState.third_bit_cond_entropy_alternative hL hε hst hBNonempty hMapNeZero fun c => ρ < ((s * (valuationOrder2 q c - muMedian c) : ℤ) : ℝ)
+    have h := SumProductState.third_bit_cond_entropy_alternative hL hε hst hBNonempty hCNonempty fun c => ρ < ((s * (valuationOrder2 q c - muMedian c) : ℤ) : ℝ)
     have e₁ : (σ.extendedGroupLaw B C).condEntropy (fun ω => ρ < ((s * (valuationOrder2 q ω.2.2 - muMedian ω.2.2) : ℤ) : ℝ))
         (fun ω => Quotient.mk σ.mu ω.2.2) = μ₂.condEntropy
           (fun p => ρ < ((s * (valuationOrder2 q p.2 - muMedian p.2) : ℤ) : ℝ)) (fun p => Quotient.mk σ.mu p.2) := by
-      rw [hStateFact]
+      rw [hTripleLawProd]
       exact FiniteDistribution.prod_cond_entropy_snd (FiniteDistribution.uniform2 σ.A') μ₂ hsA (fun p => ρ < ((s * (valuationOrder2 q p.2 - muMedian p.2) : ℤ) : ℝ))
         (fun p => Quotient.mk σ.mu p.2)
-    rw [e₁, hStateFact] at h
+    rw [e₁, hTripleLawProd] at h
     exact h
   rcases hB (FiniteDistribution.uniform2 σ.A') μ₂ (fun a => valuationOrder2 q a - lamMedian a) (fun a => Quotient.mk σ.lam a)
       (fun p => valuationOrder2 q p.2 - muMedian p.2) (fun p => Quotient.mk σ.mu p.2) σ.hIncl (FiniteDistribution.uniform_is_probability hA) hMuTwoProb
-      hLamSign hMuSign hMeasureEq hSignBound hSignBound2 with hSmallCase2 | ⟨Δ, hΔ, hMainBound13, hExpectBound⟩
+      hLamSign hMuSign hDeterminedByIncl hLamEntropyAlt hMuEntropyAlt with hBothZeroProb | ⟨Δ, hΔ, hCopySepProb, hExpectBound⟩
   · exfalso
     have hpos : ∀ ω ∈ ((FiniteDistribution.uniform2 σ.A').abelianProd μ₂).supp, 0 < ((FiniteDistribution.uniform2 σ.A').abelianProd μ₂).w ω := fun ω _ =>
       mul_pos (one_div_pos.2 (by exact_mod_cast hA.card_pos))
-        (mul_pos (one_div_pos.2 (by exact_mod_cast hBNonempty.card_pos)) (one_div_pos.2 (by exact_mod_cast hMapNeZero.card_pos)))
-    have hEntropyBound := FiniteDistribution.holds_on_support_of_prob_one (FiniteDistribution.prod_is_probability (FiniteDistribution.uniform_is_probability hA) hMuTwoProb) hpos hSmallCase2
+        (mul_pos (one_div_pos.2 (by exact_mod_cast hBNonempty.card_pos)) (one_div_pos.2 (by exact_mod_cast hCNonempty.card_pos)))
+    have hZeroOnSupp := FiniteDistribution.holds_on_support_of_prob_one (FiniteDistribution.prod_is_probability (FiniteDistribution.uniform_is_probability hA) hMuTwoProb) hpos hBothZeroProb
     obtain ⟨b, hb⟩ := hBNonempty
-    obtain ⟨c₀, hc₀⟩ := hMapNeZero
+    obtain ⟨c₀, hc₀⟩ := hCNonempty
     obtain ⟨a₀, ha₀⟩ := hA
     have hAMedian : ∀ a ∈ σ.A', valuationOrder2 q a = lamMedian a := fun a ha => by
       have h : valuationOrder2 q a - lamMedian a = 0 :=
-        (hEntropyBound (a, b, c₀) (show (a, b, c₀) ∈ σ.A' ×ˢ (B ×ˢ C) from mem_product.2 ⟨ha, mem_product.2 ⟨hb, hc₀⟩⟩)).1
+        (hZeroOnSupp (a, b, c₀) (show (a, b, c₀) ∈ σ.A' ×ˢ (B ×ˢ C) from mem_product.2 ⟨ha, mem_product.2 ⟨hb, hc₀⟩⟩)).1
       omega
     have hCMedian : ∀ c ∈ C, valuationOrder2 q c = muMedian c := fun c hc => by
       have h : valuationOrder2 q c - muMedian c = 0 :=
-        (hEntropyBound (a₀, b, c) (show (a₀, b, c) ∈ σ.A' ×ˢ (B ×ˢ C) from mem_product.2 ⟨ha₀, mem_product.2 ⟨hb, hc⟩⟩)).2
+        (hZeroOnSupp (a₀, b, c) (show (a₀, b, c) ∈ σ.A' ×ˢ (B ×ˢ C) from mem_product.2 ⟨ha₀, mem_product.2 ⟨hb, hc⟩⟩)).2
       omega
     simp only [SumProductState.badPrimes2, mem_filter] at hq
     rcases hq.2 with h | h
@@ -510,7 +566,7 @@ theorem class_median_entropy_result : ValuationScaleOfCopySeparation := by
   · refine ⟨Δ, muMedian, hΔ, fun c _ c' _ h => class_median_eq_of_rel C σ.mu (valuationOrder2 q) h, ?_, ?_⟩
     · have e : (σ.extendedGroupLaw B C).expect2 (fun ω => |(valuationOrder2 q ω.2.2 : ℝ) - (muMedian ω.2.2 : ℝ)|) =
           μ₂.expect2 fun p => |((valuationOrder2 q p.2 - muMedian p.2 : ℤ) : ℝ)| := by
-        rw [hStateFact]
+        rw [hTripleLawProd]
         refine (FiniteDistribution.prod_expectation_snd (FiniteDistribution.uniform2 σ.A') μ₂ hsA fun p => |(valuationOrder2 q p.2 : ℝ) - (muMedian p.2 : ℝ)|).trans ?_
         push_cast
         rfl
@@ -520,8 +576,8 @@ theorem class_median_entropy_result : ValuationScaleOfCopySeparation := by
           μ₂.expect2 (fun p => |((valuationOrder2 q p.2 - muMedian p.2 : ℤ) : ℝ)|) ≤ K₁ * Δ := hExpectBound
       rw [e]
       linarith
-    · rw [hStateFact]
-      refine hMainBound13.trans (le_of_eq (FiniteDistribution.prob_eq_of_iff_on_support _ fun p hp => ?_))
+    · rw [hTripleLawProd]
+      refine hCopySepProb.trans (le_of_eq (FiniteDistribution.prob_eq_of_iff_on_support _ fun p hp => ?_))
       have hw : σ.hIncl p.1 = σ.hIncl p.2 := by simp only [FiniteDistribution.copyFiltration, mem_filter] at hp; exact hp.2
       have hm : muMedian p.1.2.2 = muMedian p.2.2.2 :=
         class_median_eq_of_rel C σ.mu (valuationOrder2 q) (Quotient.exact (congrArg (fun w => w.2.2) hw))

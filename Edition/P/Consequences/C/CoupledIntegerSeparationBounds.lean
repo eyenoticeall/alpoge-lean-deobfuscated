@@ -1,6 +1,50 @@
 /- Reading edition
-Establishes an explicit lower bound on the probability that two coupled integer
-observations differ substantially and derives a parameterized consequence.
+P.M65296 · How does a small-loss tail-contraction threshold force copy separation or vanishing?
+
+This module proves HasBoundedFibers (P.M64160, source lines 32–33 — despite its name, an explicit
+form of CopySeparationOrVanishing) in the main theorem explicit_separation_estimate
+(w210071 : v234420, source lines 190–246). For s : ℕ and ε : ℝ with ε ≤ 1 and 1 ≤ ε * s, it
+establishes CopySeparationOrVanishing ε (1 / 2^(16000 * s²)) (2^(16000 * s²)): given independent
+finite probability distributions μ₁, μ₂ and integer variables X, Y satisfying the median,
+determination, and threshold-entropy hypotheses relative to (lam, mu, W) (packaged below as
+TailContractionHypotheses), either (X, Y) = (0, 0) with probability 1, or there exists Δ ≥ 1 with
+copy-separation probability at least 1 / 2^(16000 * s²) for |Y₁ - Y₂| ≥ Δ and
+E|X| + E|Y| ≤ 2^(16000 * s²) * Δ.
+
+Steps and public theorems:
+1. coupled_integer_separation_bound (w702319, lines 15–134). For 0 < ε ≤ 1 and 0 < θ ≤ 1/2, set
+   t = ε * θ / 24 and c = ε * θ / 8, so 0 < t² / 2 ≤ 1 and tailWeight (t²) ≤ 3 * t = c (via
+   entropyGauge_sq_le_three_mul, lines 34–37). If r ≥ 1 satisfies θ < totalAbsTailProb μ₁ μ₂ X Y
+   (r - 1), split the combined tail into four one-sided tails for ±X and ±Y exceeding r - 1/2
+   (lines 46–69, 114–121), so one exceeds θ / 4. Apply copy_separation_of_threshold_entropy
+   (P.M46626; lines 70–90) on that coordinate and transfer |±X₁ - ±X₂| = |Y₁ - Y₂| via
+   X₁ + Y₁ = X₂ + Y₂ on the support of copyFiltration W (lines 39–44, 91–107, 122–134) to get
+   probability ≥ t² / 2 for |Y₁ - Y₂| ≥ ⌈t² / 2 * r⌉₊.
+2. estimate_of_separation_bound (w274286, lines 137–178). Tightening to θ ≤ 1/4 and assuming
+   LogLossBound ε θ, obtain decay from vanishing_and_two_sided_tail_decay (P.M42734; line 140) and
+   let r = Nat.find ex be the least natural number with totalAbsTailProb μ₁ μ₂ X Y r ≤ θ (existing
+   by exists_zero_combined_tail, P.M49278; lines 146–148). If r = 0, decay yields (X, Y) = (0, 0)
+   with probability 1 (lines 149–153). If r ≥ 1, combine w702319 (giving Δ = ⌈κ₁ * r⌉₊ ≥ 1 with
+   κ₁ = (ε * θ / 24)² / 2) with expect_abs_add_le_of_tail_decay (P.M49278; lines 164–168) at
+   R₁ = ⌈r / θ⌉₊ to get E|X| + E|Y| ≤ 26 * R₁ ≤ (52 / (θ * κ₁)) * ⌈κ₁ * r⌉₊ (lines 169–178).
+3. CopySeparationOrVanishing.mono (w948506.mono, lines 181–188) lowers κ₁ and raises K₁.
+4. explicit_separation_estimate (w210071, lines 190–246). Set M = 2^(5000 * s²) and
+   E = 2^(1000 * s²), so M³ * E = 2^(16000 * s²) and θ = 1 / M ≤ 1/4. Pull LogLossBound ε (1 / M)
+   from explicit_log_loss_threshold_spec and dyadic_le_explicit_log_loss_threshold (P.M44750;
+   lines 218–222), invoke w274286, and relax the parameters using 1 / (1152 * s² * M²) ≤ κ₁ and
+   59,904 * s² * M³ ≤ M³ * E (from 2¹⁶ * s² ≤ E) via w948506.mono.
+
+Hypotheses and boundary cases: in w210071, ε ≤ 1 and 1 ≤ ε * s imply ε > 0 and s ≥ 1 (so
+M ≥ 2^5000 ≥ 4). w702319 needs only θ ≤ 1/2, while w274286 requires θ ≤ 1/4 for
+vanishing_and_two_sided_tail_decay. Both branches of the disjunction are kept explicit: r = 0 is
+the vanishing case, and r ≥ 1 ensures ⌈κ₁ * r⌉₊ ≥ 1 and ⌈r / θ⌉₊ ≥ 1.
+
+Small-case check: at ε = 1, θ = 1/2, t = 1/48, t² / 2 = 1/4608, c = 1/16, and ⌈1/4608⌉₊ = 1 for
+r = 1. At ε = 1, θ = 1/4 in w274286, κ₁ = 1/18,432 and K₁ = 52 * 4 * 18,432 = 3,833,856. At s = 1,
+52 * 1152 = 59,904 ≤ 65,536 = 2¹⁶ ≤ 2^1000 = E.
+
+P.M05309 (ExplicitSumProductCorollaries) is the sole direct importer of this module and calls
+explicit_separation_estimate; the other public theorems are only referenced locally.
 -/
 
 module
@@ -27,9 +71,9 @@ theorem coupled_integer_separation_bound (ε θ : ℝ) (hε : 0 < ε) (hEpsLe15 
   have htPos : 0 < t := by positivity
   have htLeOne : t ≤ 1 := by rw [ht]; nlinarith
   refine ⟨by positivity, by nlinarith, ?_⟩
-  intro Ω₁ Ω₂ α β γ μ₁ μ₂ X lam Y mu W H r hr hMain
+  intro Ω₁ Ω₂ α β γ μ₁ μ₂ X lam Y mu W H r hr hTotalTailGt
   obtain ⟨h₁, h₂, hm₁, hm₂, hW, hn₁, hn₂⟩ := H
-  set ν := μ₁.abelianProd μ₂ with hNuDef2
+  set ν := μ₁.abelianProd μ₂ with hProdLawDef
   have hν : ν.IsProbability := by
     refine ⟨fun ω => mul_nonneg (h₁.1 _) (h₂.1 _), ?_⟩
     show ∑ ω ∈ μ₁.supp ×ˢ μ₂.supp, μ₁.w ω.1 * μ₂.w ω.2 = 1
@@ -78,13 +122,13 @@ theorem coupled_integer_separation_bound (ε θ : ℝ) (hε : 0 < ε) (hEpsLe15 
         ε * μ.condEntropy (fun ω => ρ < (Z ω : ℝ)) cl < ν.condEntropy (fun ω => ρ < (D ω : ℝ)) W) →
       θ / 4 < μ.hProb2 (fun ω => (r : ℝ) - 1 / 2 < (Z ω : ℝ)) →
       t ^ 2 / 2 ≤ (ν.copyFiltration W).hProb2 (fun p => (⌈t ^ 2 / 2 * r⌉₊ : ℤ) ≤ |D p.1 - D p.2|) := by
-    intro Ω' δ μ hμ Z cl D hTail10 hnc hPowEq38
+    intro Ω' δ μ hμ Z cl D hMedianHalf hnc hQuarterTail
     refine copy_separation_of_threshold_entropy ν hν W D r hr (t ^ 2 / 2) c (by positivity) hTwoKappaLe hTailLeC fun j hj => ?_
     have hρ : (0 : ℝ) < j + 1 / 2 := by positivity
     have hjHalf : (j : ℝ) + 1 / 2 ≤ r - 1 / 2 := by
       have : (j : ℝ) + 1 ≤ r := by exact_mod_cast hj
       linarith
-    have hP := tail_prob_le_twice_condEntropy μ hμ Z cl hTail10 _ hρ
+    have hP := tail_prob_le_twice_condEntropy μ hμ Z cl hMedianHalf _ hρ
     have hmono := prob_mono_on_supp μ hμ.1 (E := fun ω => (r : ℝ) - 1 / 2 < (Z ω : ℝ))
       (F := fun ω => (j : ℝ) + 1 / 2 < (Z ω : ℝ)) (fun ω _ h => lt_of_le_of_lt hjHalf h)
     have hH : θ / 8 < μ.condEntropy (fun ω => (j : ℝ) + 1 / 2 < (Z ω : ℝ)) cl := by linarith
@@ -120,7 +164,7 @@ theorem coupled_integer_separation_bound (ε θ : ℝ) (hε : 0 < ε) (hEpsLe15 
       θ / 4 < μ₁.hProb2 (fun ω => (r : ℝ) - 1 / 2 < ((-1 * X ω : ℤ) : ℝ)) ∨
       θ / 4 < μ₂.hProb2 (fun ω => (r : ℝ) - 1 / 2 < ((1 * Y ω : ℤ) : ℝ)) ∨
       θ / 4 < μ₂.hProb2 (fun ω => (r : ℝ) - 1 / 2 < ((-1 * Y ω : ℤ) : ℝ)) := by
-    unfold totalAbsTailProb at hMain
+    unfold totalAbsTailProb at hTotalTailGt
     by_contra hno
     push Not at hno
     linarith [hno.1, hno.2.1, hno.2.2.1, hno.2.2.2]
@@ -193,7 +237,7 @@ theorem CopySeparationOrVanishing.mono {ε κ₁ K₁ kappaSmall K₁' : ℝ} (h
     nlinarith
 
 theorem explicit_separation_estimate : HasBoundedFibers := by
-  intro s ε hEpsLe15 hs1_2
+  intro s ε hEpsLe15 hOneLeEpsS
   have hs0 : (0 : ℝ) ≤ s := Nat.cast_nonneg s
   have hε0 : 0 < ε := by
     rcases lt_or_ge 0 ε with h | h
@@ -211,9 +255,9 @@ theorem explicit_separation_estimate : HasBoundedFibers := by
       _ = 2 ^ (16 + s ^ 2) := (pow_add _ _ _).symm
       _ ≤ 2 ^ (1000 * s ^ 2) := Nat.pow_le_pow_right (by norm_num) (by linarith)
   have hELower : (2 : ℝ) ^ 16 * (s : ℝ) ^ 2 ≤ E := by rw [hE]; exact_mod_cast hPowBound
-  have hPowEq38 : (2 : ℝ) ^ (16000 * s ^ 2) = M ^ 3 * E := by
+  have hTwoPowFactorEq : (2 : ℝ) ^ (16000 * s ^ 2) = M ^ 3 * E := by
     rw [hM, hE, ← pow_mul, ← pow_add]; congr 1; ring
-  have hFourAux4 : 1 / M ≤ 1 / 4 := by
+  have hInvMLeQuarter : 1 / M ≤ 1 / 4 := by
     have h4 : (4 : ℝ) ≤ M := by
       rw [hM]
       calc (4 : ℝ) = 2 ^ 2 := by norm_num
@@ -224,9 +268,9 @@ theorem explicit_separation_estimate : HasBoundedFibers := by
     have h := (explicit_log_loss_threshold_spec ε hε0 hEpsLe15).2.2
     refine h.mono ?_
     rw [hM]
-    exact dyadic_le_explicit_log_loss_threshold s ε hEpsLe15 hs1_2
+    exact dyadic_le_explicit_log_loss_threshold s ε hEpsLe15 hOneLeEpsS
   have hB : CopySeparationOrVanishing ε ((ε * (1 / M) / 24) ^ 2 / 2) (52 / (1 / M * ((ε * (1 / M) / 24) ^ 2 / 2))) :=
-    estimate_of_separation_bound finite_entropy_laws ε hε0 hEpsLe15 (1 / M) hInvMPos hFourAux4 hW
+    estimate_of_separation_bound finite_entropy_laws ε hε0 hEpsLe15 (1 / M) hInvMPos hInvMLeQuarter hW
   have hκ : 1 / (1152 * (s : ℝ) ^ 2 * M ^ 2) ≤ (ε * (1 / M) / 24) ^ 2 / 2 := by
     have e1 : ε * (1 / M) / 24 = ε / (24 * M) := by field_simp
     have e2 : (1 : ℝ) / (1152 * (s : ℝ) ^ 2 * M ^ 2) = (1 / (s : ℝ) / (24 * M)) ^ 2 / 2 := by
@@ -239,10 +283,10 @@ theorem explicit_separation_estimate : HasBoundedFibers := by
       _ ≤ (M * E) * M ^ 2 := mul_le_mul_of_nonneg_right h1 (by positivity)
       _ = M ^ 3 * E := by ring
   have h1 : 1 / (2 : ℝ) ^ (16000 * s ^ 2) ≤ (ε * (1 / M) / 24) ^ 2 / 2 := by
-    rw [hPowEq38]
+    rw [hTwoPowFactorEq]
     exact (one_div_le_one_div_of_le (by positivity) hCubeBound).trans hκ
   have h2 : 52 / (1 / M * ((ε * (1 / M) / 24) ^ 2 / 2)) ≤ (2 : ℝ) ^ (16000 * s ^ 2) := by
-    rw [hPowEq38]
+    rw [hTwoPowFactorEq]
     have hpos : 0 < 1 / M * (1 / (1152 * (s : ℝ) ^ 2 * M ^ 2)) := by positivity
     calc 52 / (1 / M * ((ε * (1 / M) / 24) ^ 2 / 2)) ≤ 52 / (1 / M * (1 / (1152 * (s : ℝ) ^ 2 * M ^ 2))) :=
           div_le_div_of_nonneg_left (by norm_num) hpos (mul_le_mul_of_nonneg_left hκ (by positivity))
