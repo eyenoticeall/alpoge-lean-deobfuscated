@@ -1,6 +1,28 @@
 /- Reading edition
-Proves that every infinite place of a number field containing a primitive n-th root of
-unity with n ≥ 3 is complex, since such a root cannot be real.
+P.M55820 · Why is a number field containing a primitive n-th root of unity (n ≥ 3) totally complex?
+
+In project-zeros (namespace Deduction2.ZetaDivisibility.CoverStatement, v648205.w538264.w107924,
+source line 8), `isComplex_of_primitiveRoot_three_le` (w812139, source lines 16–28) takes a number
+field `K : Type` (line 14), `n : ℕ` with `hn : 3 ≤ n`, `ζ : K` with `hζ : IsPrimitiveRoot ζ n`,
+and any infinite place `v : InfinitePlace K`, and proves `v.IsComplex`.
+
+1. Assume for contradiction `¬ v.IsComplex`, obtaining `hr : v.IsReal` via
+   `not_isComplex_iff_isReal` (lines 18–19) and a real embedding `ψ : K →+* ℝ` via
+   `embedding_of_isReal hr` (line 20).
+2. Because `ψ` is injective (from the field `K` into `ℝ`), `ψ ζ` is still a primitive `n`-th root
+   of unity in `ℝ` (line 21).
+3. Taking absolute values in `(ψ ζ) ^ n = 1` gives `|ψ ζ| ^ n = 1` (line 23). Since `|ψ ζ| ≥ 0`
+   and `n ≠ 0` (line 22), `|ψ ζ| = 1` (line 24), hence `(ψ ζ) ^ 2 = |ψ ζ| ^ 2 = 1` (line 25).
+4. By `IsPrimitiveRoot.pow_eq_one_iff_dvd`, `n ∣ 2` (line 26), so `n ≤ 2` (line 27), contradicting
+   `3 ≤ n` (line 28).
+
+Small-case check and boundaries: `3 ≤ n` is sharp because `ℚ` has a real place and contains
+primitive `1`-st (`ζ = 1`) and `2`-nd (`ζ = −1`) roots of unity. For `n = 3`, `K = ℚ(e^(2πi/3))`
+has only complex infinite places (its roots of unity of order `3` have nonzero imaginary part in
+every embedding into `ℂ`).
+
+Imported by P.M70874 (LocalPowerSUnitsAreGlobalPowers) and P.M16968
+(KummerRealizationAvoidingPrimes).
 -/
 
 import Mathlib

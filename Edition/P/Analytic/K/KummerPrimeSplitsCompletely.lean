@@ -1,6 +1,68 @@
 /- Reading edition
-Shows that if the Kummer generator is a local n-th power modulo a high power of p, then
-decomposition groups above p are trivial, so p is unramified with trivial Frobenius.
+P.M93354 · When does local congruence force a prime p to split completely in a Kummer extension?
+
+In project-zeros (namespace Deduction2.ZetaDivisibility.CoverStatement, v648205.w538264.w107924,
+source line 9), let `L/K` be a Galois extension of number fields (`K, L : Type`, line 15),
+`n : ℕ` with `hn : 0 < n`, `hζ : IsPrimitiveRoot ζ n` (`ζ : K`), and `w : Kˣ` with
+`h : IsKummerGenerated K n L {w}` (w777038, P.M63431, line 7). Given a maximal ideal `p` of `𝓞 K`
+and `k : ℕ` satisfying the strict Hensel bound `hk : 2 * v_p(n) < k` — where `v_p(n)` is
+`primeMultiplicity K (Ideal.span {(n : 𝓞 K)}) p` (v490912, P.M51919, line 5) — and
+`hw : w ∈ nthPowerSubgroup K n ⊔ localCongruenceSubgroup K p k` (w223195, w186004), the main
+theorem `unramified_frobenius_eq_one_of_local_power` (w875656, source lines 238–258) proves
+  ¬ isRamifiedPrime K L p ∧ arithmeticFrobeniusOrOne K L p = 1   (w988379, v254319, P.M96595).
+
+It rests on the private lemma `stabilizer_eq_one_of_local_power` (w582424, source lines 20–236):
+for any maximal ideal `Q` of `𝓞 L` with `Q.under (𝓞 K) = p` and any `σ : Gal(L/K)` with
+`σ • Q = Q`, we have `σ = 1`. Write `|·|_Q` for `extensionPrime.intValuation` at `Q`.
+
+1. Reducing `σ = 1` to `ζ ^ c = 1` (lines 26–51): set `n = n' + 1` (line 26). Unpack `hw` as
+   `w = x ^ (n' + 1) * z` with `x ∈ Kˣ` (lines 29–30, 53–54) and `mem_localCongruence_iff p k z`
+   (w306059, P.M45720, line 6) as `g₁, g₂ ∈ 𝓞 K \ p` with `(z : K) * (g₂ : K) = (g₁ : K)` and
+   `g₁ - g₂ ∈ p ^ k` (line 31). Pick `α : L` with `α ^ (n' + 1) = algebraMap K L w` (line 32;
+   `α ≠ 0` at lines 35–38). Since `(σ α / α) ^ (n' + 1) = 1`, `σ α = algebraMap K L ζ ^ c * α` for
+   some `c : ℕ` (lines 39–42). If `algebraMap K L ζ ^ c = 1`, then `σ` fixes `α` and hence every
+   other `(n' + 1)`-th root `α' = ζ ^ j * α`, so `h.2` gives `σ = 1` (lines 43–51).
+2. Integral `Q`-units and closest conjugate `γ` (lines 52–106): `((g₂ : K) / x) * α` has
+   `(n' + 1)`-th power `algebraMap K L (g₂ ^ n' * g₁)` (lines 55–62), so it is integral over `ℤ`
+   (lines 63–66). Define `B, Z, G ∈ 𝓞 L` lifting `((g₂ : K) / x) * α`, `algebraMap K L ζ`, and
+   `g₂` (lines 67–69), so `Z` is a primitive `(n' + 1)`-th root of unity (lines 70–71) and
+   `B ^ (n' + 1) = algebraMap (𝓞 K) (𝓞 L) (g₂ ^ n' * g₁)` (lines 72–74). Form `HeightOneSpectrum`
+   primes `basePrime` (`p`) and `extensionPrime` (`Q`) (lines 75–79); `g₁, g₂ ∉ p` and
+   `Z ^ (n' + 1) = 1` give `|G|_Q = |Z|_Q = |B|_Q = 1` (lines 80–97). Pick `j₀ ∈ Finset.range n`
+   minimizing `|B - Z ^ j * G|_Q` (lines 98–99); periodicity of `Z` extends minimality to all
+   `j : ℕ` (lines 100–105). Set `γ := B - Z ^ j₀ * G` (line 106).
+3. Strict Hensel bound `|γ|_Q < |n' + 1|_Q` (lines 107–173): factor
+   `B ^ (n' + 1) - G ^ (n' + 1) = (∏_{i < n'} (B - Z ^ (i + 1) * (Z ^ j₀ * G))) * γ` via
+   `X_pow_sub_C_eq_prod` (lines 107–113). From `(1 - Z ^ (i + 1)) * (Z ^ j₀ * G) =`
+   `(B - Z ^ (i + 1 + j₀) * G) - γ`, ultrametricity, `|Z|_Q = |G|_Q = 1`, and minimality of
+   `|γ|_Q` yield `|1 - Z ^ (i + 1)|_Q ≤ |B - Z ^ (i + 1) * (Z ^ j₀ * G)|_Q` (lines 114–124).
+   Multiplying over `i < n'` and applying `prod_one_sub_pow_eq_order` (lines 125–126) gives
+   `|n' + 1|_Q ≤ ∏_{i < n'} |B - Z ^ (i + 1) * (Z ^ j₀ * G)|_Q` (lines 128–130). Meanwhile,
+   `B ^ (n' + 1) - G ^ (n' + 1) = algebraMap (𝓞 K) (𝓞 L) (g₂ ^ n' * (g₁ - g₂))` (lines 133–134).
+   With ramification index `e ≠ 0` of `Q/p` (lines 137–138, 152) and `v = v_p(n' + 1)` (line 153),
+   `intValuation_liesOver` and `2 * v < k` give `|B ^ (n' + 1) - G ^ (n' + 1)|_Q ≤ exp(−k) ^ e <`
+   `(exp(−v) ^ e) ^ 2 ≤ |n' + 1|_Q ^ 2` (lines 139–164). Hence `|γ|_Q < |n' + 1|_Q` (lines 165–173).
+4. Stabilizer forces `Z ^ c = 1` (lines 174–236): with `m := multiplicity Q (span {n' + 1})`
+   (line 174), `|t|_Q < |n' + 1|_Q ↔ t ∈ Q ^ (m + 1)` (lines 175–193). Since `σ • Q = Q`,
+   `σ • γ ∈ Q ^ (m + 1)` (lines 194–196). Since `σ • B = Z ^ c * B`, `σ • G = G`, `σ • Z = Z`
+   (lines 197–211), `(Z ^ c - 1) * B = σ • γ - γ` (lines 212–214), so `|B|_Q = 1` gives
+   `|Z ^ c - 1|_Q < |n' + 1|_Q` (lines 215–219). If `Z ^ c ≠ 1`, then `r := c % (n' + 1)` satisfies
+   `1 ≤ r ≤ n'` (lines 220–226), so `1 - Z ^ r` divides `n' + 1` in `𝓞 L` (lines 227–228) and
+   `|n' + 1|_Q ≤ |Z ^ c - 1|_Q` (lines 229–232), contradiction (line 233).
+5. Conclusion (lines 238–258): `Ideal.inertia_le_stabilizer Q` shows every inertia element above
+   `p` equals `1`, giving `¬ isRamifiedPrime K L p` (lines 247–252). Unfolding
+   `arithmeticFrobeniusOrOne` (line 253), any chosen arithmetic Frobenius lies in its prime's
+   stabilizer (`IsArithFrobAt.mem_stabilizer`), hence equals `1`; the empty branch is `1` by
+   definition (lines 254–258).
+
+Small-case check and boundaries: for `K = ℚ`, `n = 2`, `ζ = −1`, at `p = (5)` we have `v_5(2) = 0`,
+so `k = 1` suffices; `w = −1 = 2 ^ 2 * (−1 / 4)` satisfies `−1 − 4 = −5 ∈ (5)` and `(5)` splits in
+`ℚ(i)`. At `p = (2)`, `v_2(2) = 1`, so `hk` requires `k ≥ 3`: `w = 17` (`17 − 1 = 16 ∈ (2) ^ 4`)
+splits `(2)` in `ℚ(√17)`, whereas `k = 2` is not enough (`w = 5 ≡ 1 (mod 4)` makes `(2)` inert in
+`ℚ(√5)`). Likewise `k = 0` fails at `p = (5)` (`w = 2` makes `(5)` inert in `ℚ(√2)`). For `n = 1`
+(`n' = 0`), the product over `Finset.range 0` is `1` and `Z = 1`, so everything closes trivially.
+
+Imported only by P.M70874 (LocalPowerSUnitsAreGlobalPowers).
 -/
 
 import Mathlib
@@ -33,7 +95,7 @@ private lemma stabilizer_eq_one_of_local_power {n : ℕ} (hn : 0 < n) {ζ : K} (
   have := hQ.isPrime
   obtain ⟨y, hy, z, hz, hyz⟩ := Subgroup.mem_sup.mp hw
   obtain ⟨x, rfl⟩ := hy
-  obtain ⟨g₁, g₂, hg₁, hg₂, hGeneratorsSpec, hgk⟩ := (RayNormReciprocity.NormIndex.mem_localCongruence_iff p k z).mp hz
+  obtain ⟨g₁, g₂, hg₁, hg₂, hLocalFracEq, hgk⟩ := (RayNormReciprocity.NormIndex.mem_localCongruence_iff p k z).mp hz
   obtain ⟨α, hα⟩ := h.1 w (Set.mem_singleton w)
   have hMappedZetaPrimitive : IsPrimitiveRoot (algebraMap K L ζ) (n' + 1) :=
     hζ.map_of_injective (algebraMap K L).injective
@@ -63,7 +125,7 @@ private lemma stabilizer_eq_one_of_local_power {n : ℕ} (hn : 0 < n) {ζ : K} (
     congr 1
     have e : ((g₂ ^ n' * g₁ : 𝓞 K) : K) = (g₂ : K) ^ n' * (g₁ : K) := by
       push_cast; ring
-    rw [e, ← hGeneratorsSpec, div_pow, ← mul_assoc, div_mul_cancel₀ _ (pow_ne_zero _ hx0)]
+    rw [e, ← hLocalFracEq, div_pow, ← mul_assoc, div_mul_cancel₀ _ (pow_ne_zero _ hx0)]
     ring
   have hint : IsIntegral ℤ (algebraMap K L ((g₂ : K) / x) * α) := by
     refine IsIntegral.of_pow (Nat.succ_pos n') ?_
@@ -155,7 +217,7 @@ private lemma stabilizer_eq_one_of_local_power {n : ℕ} (hn : 0 < n) {ζ : K} (
     rw [hPowDiffMap, hSuccCastMap, ← HeightOneSpectrum.intValuation_liesOver basePrime extensionPrime,
       ← HeightOneSpectrum.intValuation_liesOver basePrime extensionPrime]
     set e := basePrime.asIdeal.ramificationIdx' extensionPrime.asIdeal with he
-    set v := RayNormReciprocity.NormIndex.primeMultiplicity K (Ideal.span {((n' + 1 : ℕ) : 𝓞 K)}) p with hWitness
+    set v := RayNormReciprocity.NormIndex.primeMultiplicity K (Ideal.span {((n' + 1 : ℕ) : 𝓞 K)}) p with hPrimeMultDef
     calc basePrime.intValuation (g₂ ^ n' * (g₁ - g₂)) ^ e ≤ WithZero.exp (-(k : ℤ)) ^ e :=
           pow_le_pow_left' hc e
       _ < (WithZero.exp (-(v : ℤ)) ^ e) ^ 2 := by
@@ -168,12 +230,12 @@ private lemma stabilizer_eq_one_of_local_power {n : ℕ} (hn : 0 < n) {ζ : K} (
       _ ≤ (basePrime.intValuation ((n' + 1 : ℕ) : 𝓞 K) ^ e) ^ 2 :=
           pow_le_pow_left' (pow_le_pow_left' hExpNegLe e) 2
   have hValGammaLt : extensionPrime.intValuation γ < extensionPrime.intValuation ((n' + 1 : ℕ) : 𝓞 L) := by
-    by_contra hNotLt5
-    rw [not_lt] at hNotLt5
+    by_contra hValGammaNotLt
+    rw [not_lt] at hValGammaNotLt
     have e2 : extensionPrime.intValuation (B ^ (n' + 1) - G ^ (n' + 1)) =
         extensionPrime.intValuation γ * ∏ i ∈ Finset.range n', extensionPrime.intValuation (B - Z ^ (i + 1) * (Z ^ j₀ * G)) := by
       rw [hPowDiffFactor, map_mul, map_prod, mul_comm]
-    have h3 := mul_le_mul' hNotLt5 hDegreeValuationLe
+    have h3 := mul_le_mul' hValGammaNotLt hDegreeValuationLe
     rw [← e2, ← sq] at h3
     exact absurd hlt (not_lt.mpr h3)
   set m := multiplicity Q (Ideal.span {((n' + 1 : ℕ) : 𝓞 L)}) with hm
@@ -223,10 +285,10 @@ private lemma stabilizer_eq_one_of_local_power {n : ℕ} (hn : 0 < n) {ζ : K} (
     rw [← h1, hdiff]
     exact lt_of_le_of_lt (Valuation.map_sub _ _ _) (max_lt (hIdealPowValuationLt _ hSigmaGammaMem) hValGammaLt)
   have hZc : Z ^ c = 1 := by
-    by_contra hNonzero
+    by_contra hZPowNeOne
     have hr : Z ^ c = Z ^ (c % (n' + 1)) := by
       conv_lhs => rw [← Nat.mod_add_div c (n' + 1), pow_add, pow_mul, hZPrimitive.pow_eq_one, one_pow, mul_one]
-    have hr0 : c % (n' + 1) ≠ 0 := fun h0 => hNonzero (by rw [hr, h0, pow_zero])
+    have hr0 : c % (n' + 1) ≠ 0 := fun h0 => hZPowNeOne (by rw [hr, h0, pow_zero])
     obtain ⟨s, hs⟩ : ∃ s, c % (n' + 1) = s + 1 := ⟨c % (n' + 1) - 1, by omega⟩
     have hs' : s < n' := by have := Nat.mod_lt c (by omega : 0 < n' + 1); omega
     have hdvd : (1 - Z ^ (s + 1)) ∣ ((n' + 1 : ℕ) : 𝓞 L) := by
@@ -249,8 +311,8 @@ theorem unramified_frobenius_eq_one_of_local_power {n : ℕ} (hn : 0 < n) {ζ : 
       ∀ σ : Gal(L/K), σ • Q = Q → σ = 1 :=
     fun Q hQ hQp σ hσ => stabilizer_eq_one_of_local_power hn hζ h p hp k hk hw Q hQ hQp σ hσ
   refine ⟨?_, ?_⟩
-  · rintro ⟨Q, hQ, hQp, hNonzero⟩
-    apply hNonzero
+  · rintro ⟨Q, hQ, hQp, hInertiaNeBot⟩
+    apply hInertiaNeBot
     rw [eq_bot_iff]
     intro σ hσ
     rw [Subgroup.mem_bot]
