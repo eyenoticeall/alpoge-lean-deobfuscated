@@ -1,7 +1,40 @@
 /- Reading edition
-Writes the binomial upper tail as a sum of Bernstein polynomials, shows its derivative is
-monotone on [0, 1/2] so it is convex there, and deduces the scaling bound for multipliers
-in [0, 1].
+P.M48624 (project-03) · Why is binomialUpperTail n subhomogeneous on [0, 1 / 2]?
+
+binomial_upper_tail_scaling (w607924, source lines 63–68) proves BinomialUpperTailScaling (w654539,
+P.M58536): for n : ℕ with 1 ≤ n, c ∈ [0, 1], and s ∈ [0, 1 / 2],
+  binomialUpperTail n (c * s) ≤ c * binomialUpperTail n s
+(w027890, P.M21204). Writing n = m + 1, the proof establishes convexity on [0, 1 / 2] via Bernstein
+polynomials:
+
+1. Bernstein form (upperTailPoly, w576151, lines 10–11; binomialUpperTail_eq_eval, w195660, lines
+   13–20). Define P_m = ∑ i ∈ Finset.range (m + 1), bernsteinPolynomial ℝ (2 * m + 1) (m + 1 + i)
+   in ℝ[X] and check binomialUpperTail (m + 1) s = P_m.eval s for all s : ℝ.
+2. Telescoping derivative (derivative_upperTailPoly, w375887, lines 22–33). Differentiate each
+   summand with bernsteinPolynomial.derivative_succ and telescope via Finset.sum_range_sub'; the
+   top term at index 2 * m + 1 vanishes by bernsteinPolynomial.eq_zero_of_lt, giving
+   derivative P_m = (2 * m + 1) * bernsteinPolynomial ℝ (2 * m) m.
+3. Monotonicity on [0, 1 / 2] (derivative_upperTailPoly_monotoneOn, w505658, lines 35–47). Evaluate
+   (derivative P_m).eval z = (2 * m + 1) * (2 * m).choose m * (z * (1 - z)) ^ m. For
+   0 ≤ x ≤ y ≤ 1 / 2, 0 ≤ x * (1 - x) ≤ y * (1 - y) (as y * (1 - y) - x * (1 - x) =
+   (y - x) * (1 - x - y) ≥ 0), so the derivative is monotone increasing on [0, 1 / 2].
+4. Convexity and scaling (binomialUpperTail_convexOn, w550601, lines 49–58; binomialUpperTail_zero,
+   w565253, lines 60–61; main theorem, lines 63–68). MonotoneOn.convexOn_of_deriv gives convexity of
+   binomialUpperTail (m + 1) on [0, 1 / 2]. Applying it to c * s + (1 - c) * 0 and rewriting
+   binomialUpperTail (m + 1) 0 = 0 finishes the proof.
+
+Boundary cases: for n = 1 (m = 0), binomialUpperTail 1 s = s and equality holds throughout. At
+c = 0, c = 1, or s = 0, the bound is an equality; at s = 1 / 2 it gives tail(n, c / 2) ≤ c / 2.
+The restriction s ≤ 1 / 2 is sharp for n ≥ 2: for n = 2, tail(2, z) = 3 * z ^ 2 - 2 * z ^ 3 is
+concave on [1 / 2, 1], and at s = 1, c = 3 / 4, tail(2, 3 / 4) = 27 / 32 > 3 / 4 = c * tail(2, 1).
+(n = 0 is excluded by 1 ≤ n, though 0 ≤ 0 also holds trivially.)
+
+Small-case check: for n = 2 (m = 1), P_1(s) = 3 * s ^ 2 - 2 * s ^ 3 and
+P_1'(s) = 6 * s * (1 - s) = 3 * choose 2 1 * s * (1 - s). At s = 1 / 2 and c = 1 / 2,
+P_1(1 / 4) = 5 / 32 ≤ 1 / 4 = (1 / 2) * P_1(1 / 2).
+
+Sole direct caller: P.M86714 (DiophantineConstantChainAssembly, source line 14, inside
+assemble_auxiliary_estimate).
 -/
 
 module

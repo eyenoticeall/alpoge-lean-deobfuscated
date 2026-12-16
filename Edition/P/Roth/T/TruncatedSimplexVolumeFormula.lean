@@ -1,7 +1,53 @@
 /- Reading edition
-Computes volumes of scaled simplices and of simplices with a truncated partial coordinate
-sum by slicing integration, expressing the result through a binomial upper tail and a
-weighted product.
+P.M89663 (project-03) · What is the volume of a weighted simplex with a truncated partial sum?
+
+weighted_truncated_simplex_volume (w991748, source lines 236–281) proves
+WeightedSimplexVolumeFormula (w409693, P.M48432): for 1 ≤ n, positive weights
+w : Fin (2 * n - 1) → ℝ, X : Finset (Fin (2 * n - 1)) with X.card = n, and 0 < E, 0 ≤ V ≤ E,
+- (volume {u ≥ 0 : ∑ w_j * u_j ≤ E ∧ ∑_{j ∈ X} w_j * u_j < V}).toReal
+    = E ^ (2 * n - 1) / ((2 * n - 1)! * ∏ w_j) * binomialUpperTail n (V / E),
+- (volume {u ≥ 0 : ∑ w_j * u_j ≤ E}).toReal
+    = E ^ (2 * n - 1) / ((2 * n - 1)! * ∏ w_j).
+
+1. Slicing setup (lines 10–72). Define splitSimplexVolume a b E V = ∑_{k=0}^b
+   V ^ (a + k) * (E - V) ^ (b - k) / ((a + k)! * (b - k)!) (w707520), scaledSimplex m E (w367098),
+   and truncatedSimplex m X E V (w188890). Prove subset-sum splitting (sum_eq_add_sum_succAbove,
+   w211119), measurability of the three region families (w055604, w983181, w684674), Fubini slicing
+   along coordinate i via measurePreserving_piFinSuccAbove (volume_eq_lintegral_insertNth,
+   w643591), and conversion from ∫⁻ supported on Icc 0 c to ENNReal.ofReal (∫ t in 0..c, g t)
+   (lintegral_eq_intervalIntegral_of_support, w576706), using Ioo_ae_eq_Icc and Ioo_ae_eq_Ioc so
+   the slice formula is only needed on the open interval (0, c).
+2. Full simplex (volume_scaledSimplex, w682570, lines 83–121, with helpers at lines 74–81). By
+   induction on m, volume (scaledSimplex m E) = ENNReal.ofReal (E ^ m / m!) for all 0 ≤ E, slicing
+   along coordinate 0 and integrating (E - t) ^ m / m! over [0, E].
+3. Truncated simplex (volume_truncatedSimplex, w951183, lines 175–217). For X.card = a and
+   0 < V ≤ E, prove volume (truncatedSimplex m X E V) = ENNReal.ofReal (splitSimplexVolume a
+   (m - a) E V) by induction on a: for a = 0, X = ∅ and 0 < V reduce to scaledSimplex, and
+   splitSimplexVolume_zero (w829468, lines 132–143) sums add_pow V (E - V) b to E ^ b / b!;
+   (a + 1, 0) is impossible; for (a + 1, m + 1), pick i ∈ X, slice along i (lines 123–130) into
+   (E - t, V - t) for t ∈ (0, V), and integrate termwise via integral_splitSimplexVolume (w179810,
+   lines 145–168, using (E - t) - (V - t) = E - V) and splitSimplexVolume_nonneg (w287024, lines
+   170–173).
+4. Binomial-tail match (splitSimplexVolume_eq_binomialUpperTail, w845724, lines 219–234). For 1 ≤ n
+   and 0 < E, match splitSimplexVolume n (n - 1) E V with
+   E ^ (2 * n - 1) / (2 * n - 1)! * binomialUpperTail (w027890) n (V / E) via Nat.cast_choose.
+5. Diagonal rescaling (lines 236–281). Pull back along Matrix.toLin' (Matrix.diagonal w)
+   (determinant ∏ w_j > 0) using Measure.addHaar_preimage_linearMap. Split 0 ≤ V into V = 0
+   (lines 263–272: truncatedSimplex = ∅ and binomialUpperTail n (0 / E) = 0) and 0 < V (lines
+   273–278: steps 3 and 4), then apply step 2 for the full simplex (lines 279–281).
+
+Boundary cases: V = 0 is handled separately because volume_truncatedSimplex needs 0 < V (at a = 0,
+V = 0, truncatedSimplex m ∅ E 0 = ∅ has volume 0 whereas splitSimplexVolume 0 m E 0 = E ^ m / m!).
+V = E works (E - V = 0 leaves only k = b via 0 ^ 0 = 1). E = 0 is excluded by 0 < E in the main
+theorem (though volume_scaledSimplex handles E = 0, including m = 0 where volume univ = 1).
+
+Small-case check: for n = 2, w = 1, X = {0, 1}, E = 2, V = 1, full volume is 2 ^ 3 / 3! = 4 / 3,
+and splitSimplexVolume 2 1 2 1 = 1 / 2 + 1 / 6 = 2 / 3 = (4 / 3) * binomialUpperTail 2 (1 / 2).
+For n = 1, w = ![2], X = {0}, E = 4, V = 1, full [0, 2] has volume 2 and [0, 1 / 2) has volume
+1 / 2 = 2 * binomialUpperTail 1 (1 / 4).
+
+Sole direct caller: P.M86714 (DiophantineConstantChainAssembly, source line 15, inside
+assemble_auxiliary_estimate), which passes this theorem to P.M35427.
 -/
 
 module

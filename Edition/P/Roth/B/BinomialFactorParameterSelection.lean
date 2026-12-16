@@ -1,6 +1,51 @@
 /- Reading edition
-Proves nonnegativity and a strict shifted inequality for the binomial upper tail and
-constructs factor system parameters for binomial admissible exponents.
+P.M02091 (project-03) · How are factor-system parameters chosen from ThueSiegelAdmissible?
+
+binomial_factor_parameter_selection (w066494, source lines 61–206) proves
+binomialFactorParameterSelection (w231687, P.M04309). Assuming hC : BinomialUpperTailScaling
+(w654539, P.M58536), naturals n d t with 3 ≤ n and 3 ≤ d, and κ : ℝ with ThueSiegelAdmissible n d κ
+(2 ≤ κ and d * binomialUpperTail n (1 / κ) ≤ 1; w449064, w027890, P.M21204) and
+2 * (1 / ((t : ℝ) + 1)) ≤ d - κ, it produces K, h, e, t₀, ν : ℕ satisfying
+factorParameterConditions (16 conjuncts, w526686, P.M77217) at exponent κ + β (β = 1 / (t + 1)),
+BinaryCertificateParameters (6 conjuncts, w977675, P.M58536), 0 < e, 2 * (ν + 2) ≤ e + 4, and
+  (d : ℝ) * (1 + 4 / (e : ℝ)) ^ (2 * n - 1) * binomialUpperTail n ((ν + 2) / (e + 4)) < 1.
+
+Two private helpers precede the main theorem:
+- binomial_upper_tail_nonneg (w177023, lines 9–13): 0 ≤ binomialUpperTail n s for 0 ≤ s ≤ 1.
+- binomial_tail_strict_bound (w801942, lines 15–59): for 1 ≤ n, 2 ≤ κ, d * tail(n, 1 / κ) ≤ 1,
+  0 < e, 8 * n / e ≤ η, 0 < η, 0 ≤ s, and κ * s ≤ 1 - η, applies hC at multiplier κ * s ∈ [0, 1]
+  and base 1 / κ ∈ [0, 1 / 2] to get d * tail(n, s) ≤ 1 - η (lines 19–35; local hI0 at line 23 is
+  unreferenced afterward), bounds (1 + 4 / e) ^ (2 * n - 1) ≤ exp (8 * n / e) via
+  Real.add_one_le_exp and 2 * n - 1 ≤ 2 * n (lines 36–49), uses Real.add_one_lt_exp with 0 < η for
+  1 - η < exp (-η) (lines 50–51), and multiplies to get < exp 0 = 1 (lines 52–59).
+
+Proof of binomial_factor_parameter_selection:
+1. Parameter choices (lines 64–75, 121–156). Set β = 1 / (t + 1), e = 32 * n * d ^ 2 * (t + 1),
+   K = (d - 1) * (n + 2) * (e + 1), h = certificateDegreeBound (2 * (n - 1)) e + K + 4 * n,
+   η = β / (4 * κ), x = (1 - η) * (e + 4) / κ, N = ⌊x⌋₊, ν = N - 2, and t₀ = N + 2 - 4 * n,
+   alongside fixed r = 2 * n * (d + 1) * (t + 1) and k = truncatedAuxDegreeBound n d t.
+2. Size and margin estimates (lines 76–191). Verify (r ^ 2 + 1) * rothIndexBound n d t ≤ k, 2 ≤ r,
+   64 * d ^ 2 ≤ e (so 4 ≤ e), (2 * d) ^ 3 ≤ K, β * e = 32 * n * d ^ 2, β * r = 2 * n * (d + 1),
+   8 * η ≤ 1, and κ + β / 2 ≤ (κ + β) * (1 - η). Deduce e + 4 + 16 * n * d ≤ (κ + β) * x ≤ d * x,
+   giving 16 * n ≤ x, 4 * n + 2 ≤ N, 2 * N ≤ e + 4, t₀ ≤ e, d * t₀ ≤ K, 4 * (d + 2) / k ≤ 1,
+   8 * n / e ≤ η (from κ * (η * e) = 8 * n * d ^ 2 and κ ≤ d ≤ d ^ 2), and
+   κ * ((ν + 2) / (e + 4)) ≤ 1 - η.
+3. Conclusion (lines 192–206). Apply binomial_tail_strict_bound at s = (ν + 2) / (e + 4)
+   (lines 192–193), then discharge all 16 conjuncts of factorParameterConditions (lines 195–204)
+   and all 6 conjuncts of BinaryCertificateParameters (lines 205–206).
+
+Boundary cases: t = 0 is allowed (β = 1, requiring κ + 2 ≤ d, hence d ≥ 4). Note the factor 2 in
+2 * β ≤ d - κ and the restriction 3 ≤ n (n = 2 is handled separately). In the private lemmas,
+binomial_upper_tail_nonneg allows n = 0 (empty sum); binomial_tail_strict_bound allows d = 0 and
+is vacuous when η > 1 (since 0 ≤ κ * s ≤ 1 - η). Its explicit hypothesis 0 < η (line 16) already
+follows from 8 * n / e ≤ η with n ≥ 1 and e > 0, and supplies the strictness in 1 - η < exp (-η).
+
+Small-case check: for binomial_tail_strict_bound at n = 1, d = 2, κ = 2, e = 16, η = 1 / 2,
+s = 1 / 4: 2 * tail(1, 1 / 2) = 1, 8 / 16 = 1 / 2 ≤ η, κ * s = 1 / 2 ≤ 1 - η, and
+2 * (1 + 4 / 16) ^ 1 * (1 / 4) = 5 / 8 < 1.
+
+Sole direct caller: P.M86714 (DiophantineConstantChainAssembly, source line 14, inside
+assemble_auxiliary_estimate).
 -/
 
 module
@@ -23,49 +68,49 @@ private theorem binomial_tail_strict_bound (hC : BinomialUpperTailScaling) {n d 
     (d : ℝ) * (1 + 4 / e) ^ (2 * n - 1) * binomialUpperTail n s < 1 := by
   have hKappaPos : 0 < κ := by linarith
   have hinv : 1 / κ ≤ 1 / 2 := one_div_le_one_div_of_le (by norm_num) hκ
-  have hTail : 0 ≤ 1 / κ := (one_div_pos.mpr hKappaPos).le
+  have hInvKappaNonneg : 0 ≤ 1 / κ := (one_div_pos.mpr hKappaPos).le
   have hκs : 0 ≤ κ * s := mul_nonneg hKappaPos.le hs0
-  have hI0 : 0 ≤ binomialUpperTail n (1 / κ) := binomial_upper_tail_nonneg n hTail (by linarith)
+  have hI0 : 0 ≤ binomialUpperTail n (1 / κ) := binomial_upper_tail_nonneg n hInvKappaNonneg (by linarith)
   have hcvx : binomialUpperTail n ((κ * s) * (1 / κ)) ≤ (κ * s) * binomialUpperTail n (1 / κ) :=
-    hC n (κ * s) (1 / κ) hn hκs (by linarith) hTail hinv
+    hC n (κ * s) (1 / κ) hn hκs (by linarith) hInvKappaNonneg hinv
   have hss : (κ * s) * (1 / κ) = s := by
     rw [mul_one_div]
     exact mul_div_cancel_left₀ s hKappaPos.ne'
   rw [hss] at hcvx
-  have hInvEPos : (d : ℝ) * binomialUpperTail n s ≤ 1 - η := by
+  have hDTailLe : (d : ℝ) * binomialUpperTail n s ≤ 1 - η := by
     calc (d : ℝ) * binomialUpperTail n s ≤ d * ((κ * s) * binomialUpperTail n (1 / κ)) :=
           mul_le_mul_of_nonneg_left hcvx (Nat.cast_nonneg d)
       _ = (κ * s) * (d * binomialUpperTail n (1 / κ)) := by ring
       _ ≤ (κ * s) * 1 := mul_le_mul_of_nonneg_left hd hκs
       _ ≤ 1 - η := by linarith
-  have hPowPos : 0 < 4 / e := div_pos (by norm_num) he
-  have hEta2 : 0 < (1 + 4 / e) ^ (2 * n - 1) := pow_pos (by linarith) _
+  have hFourDivEPos : 0 < 4 / e := div_pos (by norm_num) he
+  have hFactorPowPos : 0 < (1 + 4 / e) ^ (2 * n - 1) := pow_pos (by linarith) _
   have h2n : ((2 * n - 1 : ℕ) : ℝ) ≤ 2 * n := by
     have : 2 * n - 1 ≤ 2 * n := Nat.sub_le _ _
     exact_mod_cast this
-  have hPowLeExp2 : (1 + 4 / e) ^ (2 * n - 1) ≤ Real.exp (8 * n / e) := by
+  have hFactorPowLeExp : (1 + 4 / e) ^ (2 * n - 1) ≤ Real.exp (8 * n / e) := by
     calc (1 + 4 / e) ^ (2 * n - 1) ≤ Real.exp (4 / e) ^ (2 * n - 1) :=
           pow_le_pow_left₀ (by linarith) (by linarith [Real.add_one_le_exp (4 / e)]) _
       _ = Real.exp (((2 * n - 1 : ℕ) : ℝ) * (4 / e)) := (Real.exp_nat_mul _ _).symm
       _ ≤ Real.exp (8 * n / e) := by
           apply Real.exp_le_exp.mpr
           calc ((2 * n - 1 : ℕ) : ℝ) * (4 / e) ≤ (2 * n) * (4 / e) :=
-                mul_le_mul_of_nonneg_right h2n hPowPos.le
+                mul_le_mul_of_nonneg_right h2n hFourDivEPos.le
             _ = 8 * n / e := by ring
   have hlt : 1 - η < Real.exp (-η) := by
     linarith [Real.add_one_lt_exp (neg_ne_zero.mpr hEtaPos21.ne')]
   calc (d : ℝ) * (1 + 4 / e) ^ (2 * n - 1) * binomialUpperTail n s
         = (1 + 4 / e) ^ (2 * n - 1) * (d * binomialUpperTail n s) := by ring
-    _ ≤ (1 + 4 / e) ^ (2 * n - 1) * (1 - η) := mul_le_mul_of_nonneg_left hInvEPos hEta2.le
-    _ < (1 + 4 / e) ^ (2 * n - 1) * Real.exp (-η) := mul_lt_mul_of_pos_left hlt hEta2
-    _ ≤ Real.exp (8 * n / e) * Real.exp (-η) := mul_le_mul_of_nonneg_right hPowLeExp2 (Real.exp_pos _).le
+    _ ≤ (1 + 4 / e) ^ (2 * n - 1) * (1 - η) := mul_le_mul_of_nonneg_left hDTailLe hFactorPowPos.le
+    _ < (1 + 4 / e) ^ (2 * n - 1) * Real.exp (-η) := mul_lt_mul_of_pos_left hlt hFactorPowPos
+    _ ≤ Real.exp (8 * n / e) * Real.exp (-η) := mul_le_mul_of_nonneg_right hFactorPowLeExp (Real.exp_pos _).le
     _ = Real.exp (8 * n / e + -η) := (Real.exp_add _ _).symm
     _ ≤ Real.exp 0 := Real.exp_le_exp.mpr (by linarith)
     _ = 1 := Real.exp_zero
 
 theorem binomial_factor_parameter_selection : binomialFactorParameterSelection := by
   intro hC n d t hn hd κ hκ hβ
-  obtain ⟨hEtaLe, hEtaBound⟩ := hκ
+  obtain ⟨hTwoLeKappa, hKappaTailLe⟩ := hκ
   set β : ℝ := 1 / ((t : ℝ) + 1) with hBetaDef
   set e : ℕ := rothBaseParameter n d t with he
   set K : ℕ := rothDegreeCorrection n d t with hK
@@ -75,14 +120,14 @@ theorem binomial_factor_parameter_selection : binomialFactorParameterSelection :
   have heDef : e = 32 * n * d ^ 2 * (t + 1) := rfl
   have hKDef : K = (d - 1) * (n + 2) * (e + 1) := rfl
   have hHDef : h = certificateDegreeBound (2 * (n - 1)) e + K + 4 * n := rfl
-  have hAuxDef : rothIndexBound n d t = 6 * h + e + 8 * (d + 2) := rfl
+  have hIndexBoundDef : rothIndexBound n d t = 6 * h + e + 8 * (d + 2) := rfl
   have hRDef : r = 2 * n * (d + 1) * (t + 1) := rfl
   have hkDef : k = (r ^ 2 + 1) * (rothIndexBound n d t + (d + 2 * auxiliaryDegreeParameter d t + 2) ^ 8 + 1) + 2 * r ^ 2 + 7 := rfl
-  have hMulLe2 : (r ^ 2 + 1) * rothIndexBound n d t ≤ k := by
+  have hScaledIndexLeK : (r ^ 2 + 1) * rothIndexBound n d t ≤ k := by
     have := Nat.mul_le_mul_left (r ^ 2 + 1)
       (show rothIndexBound n d t ≤ rothIndexBound n d t + (d + 2 * auxiliaryDegreeParameter d t + 2) ^ 8 + 1 by omega)
     omega
-  have hAuxLe : rothIndexBound n d t ≤ k := le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)) hMulLe2
+  have hIndexBoundLeK : rothIndexBound n d t ≤ k := le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos _)) hScaledIndexLeK
   have hrGe : 2 ≤ r := by
     rw [hRDef]
     calc 2 = 2 * 1 * 1 * 1 := by norm_num
@@ -127,8 +172,8 @@ theorem binomial_factor_parameter_selection : binomialFactorParameterSelection :
   have hFourKappaEtaEq : 4 * κ * η = β := by
     rw [hEtaDef, mul_div_assoc']
     exact mul_div_cancel_left₀ β (mul_pos (by norm_num) hKappaPos).ne'
-  have hEtaPos21 : 0 < η := div_pos hBetaPos (by linarith)
-  have hEtaLe2 : 8 * η ≤ 1 := by linarith [mul_le_mul_of_nonneg_right hEtaLe hEtaPos21.le]
+  have hEtaGtZero : 0 < η := div_pos hBetaPos (by linarith)
+  have hEightEtaLeOne : 8 * η ≤ 1 := by linarith [mul_le_mul_of_nonneg_right hTwoLeKappa hEtaGtZero.le]
   have hq : κ + β / 2 ≤ (κ + β) * (1 - η) := by
     linarith [mul_nonneg hBetaPos.le (show (0 : ℝ) ≤ 1 / 4 - η by linarith)]
   set x : ℝ := (1 - η) * ((e : ℝ) + 4) / κ with hxDef
@@ -150,7 +195,7 @@ theorem binomial_factor_parameter_selection : binomialFactorParameterSelection :
   have hSixteenNLeX : 16 * (n : ℝ) ≤ x := by
     have : (d : ℝ) * (16 * n) ≤ d * x := by linarith
     exact le_of_mul_le_mul_left this (by linarith)
-  set N : ℕ := ⌊x⌋₊ with hNSpec
+  set N : ℕ := ⌊x⌋₊ with hNFloorDef
   have hNLe : (N : ℝ) ≤ x := Nat.floor_le hx0
   have hxLt : x < (N : ℝ) + 1 := Nat.lt_floor_add_one x
   have hFourNAddTwoLe : 4 * n + 2 ≤ N := by
@@ -165,8 +210,8 @@ theorem binomial_factor_parameter_selection : binomialFactorParameterSelection :
   have ht0SumReal : (t₀ : ℝ) + 4 * n = N + 2 := by exact_mod_cast ht0Sum
   have hKappaMulLe : κ * N ≤ κ * x := mul_le_mul_of_nonneg_left hNLe hKappaPos.le
   have hTwoNLe : (2 : ℝ) * N ≤ e + 4 := by
-    linarith [mul_le_mul_of_nonneg_right hEtaLe (Nat.cast_nonneg N : (0 : ℝ) ≤ N), mul_nonneg hEtaPos21.le hEPos.le]
-  have hTwoNLe2 : 2 * N ≤ e + 4 := by exact_mod_cast hTwoNLe
+    linarith [mul_le_mul_of_nonneg_right hTwoLeKappa (Nat.cast_nonneg N : (0 : ℝ) ≤ N), mul_nonneg hEtaGtZero.le hEPos.le]
+  have hTwoNLeNat : 2 * N ≤ e + 4 := by exact_mod_cast hTwoNLe
   have htZeroLeE : t₀ ≤ e := by omega
   have hdt : d * t₀ ≤ K := by
     calc d * t₀ ≤ d * e := Nat.mul_le_mul_left d htZeroLeE
@@ -194,12 +239,12 @@ theorem binomial_factor_parameter_selection : binomialFactorParameterSelection :
   have hs1 : κ * (((ν : ℝ) + 2) / ((e : ℝ) + 4)) ≤ 1 - η := by
     rw [hNuAddTwoReal, mul_div_assoc', div_le_iff₀ hEPos]
     linarith
-  have hApplied := binomial_tail_strict_bound hC (d := d) (by omega) hEtaLe hEtaBound heCastPos hEightNDivLe hEtaPos21
+  have hTailStrict := binomial_tail_strict_bound hC (d := d) (by omega) hTwoLeKappa hKappaTailLe heCastPos hEightNDivLe hEtaGtZero
     (by positivity) hs1
-  refine ⟨K, h, e, t₀, ν, ?_, ?_, by omega, by omega, hApplied⟩
+  refine ⟨K, h, e, t₀, ν, ?_, ?_, by omega, by omega, hTailStrict⟩
   · unfold factorParameterConditions
     refine ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega,
-      le_trans (Nat.mul_le_mul_left _ (show K + e ≤ rothIndexBound n d t by omega)) hMulLe2,
+      le_trans (Nat.mul_le_mul_left _ (show K + e ≤ rothIndexBound n d t by omega)) hScaledIndexLeK,
       le_trans (Nat.mul_le_mul_left d (Nat.sub_le t₀ 1)) (by omega), hrGe, hBetaPos, ?_, by linarith, ?_⟩
     · push_cast
       linarith

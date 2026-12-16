@@ -1,6 +1,52 @@
 /- Reading edition
-Reindexes Witt coordinates and combines weighted lattice point estimates with a binomial
-tail bound to compare restricted and unrestricted fixed-weight multi-index counts.
+P.M35427 (project-03) · How does a binomial tail bound compare Witt multi-index counts?
+
+Assuming WeightedSimplexLatticeBounds (w508259) and WeightedSimplexVolumeFormula (w409693, both
+P.M48432), witt_count_lt_of_lattice_estimates (w014236, source lines 308–328) proves
+binomialWittCountComparison (w645061, P.M64716): for every prime p and n d e ν : ℕ with 1 ≤ n,
+0 < e, 2 * (ν + 2) ≤ e + 4, and
+  (d : ℝ) * (1 + 4 / e) ^ (2 * n - 1) * binomialUpperTail n ((ν + 2) / (e + 4)) < 1,
+we have d * (restrictedWeightIndices p n e ν).ncard < (exactWeightIndices p n e).ncard (w727083,
+w855480, P.M64716). Here CoordIndex (binaryDepth n) (P.M36453, P.M58536) consists of pairs
+(l, j) ∈ Fin 2 × ℕ with j < n and coordWeight p (l, j) = p ^ (j + 1) / p ^ n.
+
+1. Coordinate reindexing and weight sums (lines 10–143). wittCoordOptionEquiv (w583020, lines
+   17–50) sends none ↦ (1, 0) (smallest weight p ^ (-(n - 1))) and some k (k : Fin (2 * n - 1)) to
+   the remaining 2 * n - 1 coordinates, splitting firstSlotIndices n = {k | k < n} (size n, slot
+   l = 0, j < n) from its complement (slot l = 1, 1 ≤ j < n). Prove
+   coordWeight (some k) = p ^ j * coordWeight none = p⁻¹ ^ (n - 1 - j) (lines 67–88) and decompose
+   indexWeight under 1 and firstSlotWeight (lines 52–59, 90–100). Using ∑_{i ∈ T} p⁻¹ ^ i ≤ 2 for
+   2 ≤ p (sum_inv_pow_le_two, lines 102–112), bound both the first-slot sum and its complement by
+   2, hence the total sum of all 2 * n - 1 free weights by 4 (lines 114–143).
+2. Witt-to-lattice comparison (compare_witt_and_lattice_counts, w725184, lines 168–243). Given
+   m : Fin (2 * n - 1) → ℕ with ∑ w_j * m_j ≤ e, completeFreeExponents (w255329, lines 145–166)
+   sets the (1, 0) entry to e * p ^ (n - 1) - ∑ p ^ level(k) * m k, injecting into
+   exactWeightIndices p n e (lines 211–238). Conversely, restricting a ∈ exactWeightIndices p n e
+   to the free coordinates is injective because coordWeight none > 0 fixes a (1, 0) (lines
+   192–210), proving exactWeightIndices p n e is finite and injecting restrictedWeightIndices into
+   {m | ∑ w_j * m_j ≤ e ∧ ∑_{j ∈ X} w_j * m_j < ν} (lines 228–243).
+3. Volume comparison (lattice_count_lt_of_binomial_bound, w455035, lines 245–306). For positive
+   w : Fin (2 * n - 1) → ℝ with X.card = n, ∑ w_j ≤ 4, ∑_{j ∈ X} w_j ≤ 2, 0 < e, and
+   2 * (ν + 2) ≤ e + 4, apply h1 at (e, ν) (line 255) and h2 at (e + 4, ν + 2) and (e, 0)
+   (lines 261–263). Measure monotonicity (with finiteness since the RHS of hC is positive, lines
+   267–281) and (e + 4) ^ (2 * n - 1) = (1 + 4 / e) ^ (2 * n - 1) * e ^ (2 * n - 1) yield strict
+   d * restricted.ncard < full.ncard and finiteness of the full lattice set (lines 284–306).
+4. Main theorem (lines 308–328). Instantiate step 3 with w k = coordWeight p (some k) and
+   X = firstSlotIndices n using 2 ≤ p, chain with step 2, and cast back to ℕ.
+
+Boundary cases: d = 0 works (0 < exact.ncard from positive simplex volume). ν = 0 works (both
+restricted sets are empty since weights and exponents are nonnegative). In step 3,
+2 * (ν + 2) ≤ e + 4 is used only for ν + 2 ≤ e + 4 (lines 257–260); the full hypotheses hsum and
+hSumX (line 247) feed linarith at lines 280–281. For n = 1, 2 * n - 1 = 1, the complement of
+firstSlotIndices 1 is empty, and both (1, 0) and (0, 0) have weight 1. Although the full lattice
+set actually bijects with exactWeightIndices, only the two ncard inequalities are stated.
+
+Small-case check: for n = 1, p = 2, e = 10, ν = 0, d = 1, exactWeightIndices 2 1 10 consists of
+{(a, b) ∈ ℕ² : a + b = 10} (size 11 = |{m ∈ ℕ : m ≤ 10}|), restrictedWeightIndices is empty (size
+0), and 1 * 0 < 11.
+
+Sole direct caller: P.M86714 (DiophantineConstantChainAssembly, source line 15, inside
+assemble_auxiliary_estimate), combined with P.M38481 and P.M89663 and passed to P.M95229.
 -/
 
 module
@@ -311,7 +357,7 @@ private theorem lattice_count_lt_of_binomial_bound (h1 : WeightedSimplexLatticeB
         exact hS
 
 theorem witt_count_lt_of_lattice_estimates (h1 : WeightedSimplexLatticeBounds) (h2 : WeightedSimplexVolumeFormula) : binomialWittCountComparison := by
-  intro p _ n d e ν hn he hν hSmall45
+  intro p _ n d e ν hn he hν hTailLtOne
   have hp : (2 : ℝ) ≤ p := by exact_mod_cast (Fact.out : p.Prime).two_le
   have hWeightPos : ∀ k, 0 < coordWeight p (wittCoordOptionEquiv n hn (some k)) := fun k => by
     rw [free_coordWeight_eq_inv_pow p n hn (by linarith)]
@@ -319,7 +365,7 @@ theorem witt_count_lt_of_lattice_estimates (h1 : WeightedSimplexLatticeBounds) (
     positivity
   obtain ⟨hfin, hlt⟩ := lattice_count_lt_of_binomial_bound h1 h2 n d e ν (fun k => coordWeight p (wittCoordOptionEquiv n hn (some k)))
     (firstSlotIndices n) hn hWeightPos (card_firstSlotIndices n hn) (sum_coord_weight_some_le_four p n hn hp)
-    (sum_firstSlot_weights_le_two p n hn hp) he hν hSmall45
+    (sum_firstSlot_weights_le_two p n hn hp) he hν hTailLtOne
   obtain ⟨hA, hB⟩ := compare_witt_and_lattice_counts p n e ν hn hfin
   have : (d : ℝ) * ((restrictedWeightIndices p n e ν).ncard : ℝ) < ((exactWeightIndices p n e).ncard : ℝ) := by
     calc (d : ℝ) * ((restrictedWeightIndices p n e ν).ncard : ℝ)
