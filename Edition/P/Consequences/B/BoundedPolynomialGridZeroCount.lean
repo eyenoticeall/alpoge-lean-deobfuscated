@@ -1,6 +1,46 @@
 /- Reading edition
-Counts integer polynomials of bounded size and combines individual grid zero estimates to
-bound the number of tuples satisfying some nonzero bounded polynomial relation.
+P.M81358 · How many tuples in a finite grid can satisfy some nonzero bounded integer polynomial?
+
+In P.M51105, Bounded2 e H (v992012) for H ∈ ℤ[X_0, ..., X_{m-1}] means H.totalDegree ≤ e and
+∑ a ∈ H.support, (H.coeff a).natAbs ≤ 2^e, and Exceptional2 e u means there exists nonzero H
+with Bounded2 e H and aeval u H = 0. The exported theorem exceptional_grid_count_bound
+(w684976, source lines 143–173) proves ExceptionalTupleCount (w838012, P.M64160): for all
+e, m : ℕ, any field K of characteristic zero, any family U : Fin m → Finset K of finite sets
+(not necessarily equal), and any R : ℕ with 1 ≤ R and R ≤ #(U j) for all j,
+  #{u ∈ ∏ j, U j | Exceptional2 e u} * R ≤ 2^((e + 2)^(m + 2)) * #(∏ j, U j).
+[CharZero K] is essential so that Int.castRingHom K is injective and preserves H ≠ 0.
+
+1. Finiteness and cardinality of bounded polynomials (w603358, source lines 11–39; w979340,
+   lines 85–121). Every H satisfying Bounded2 e H is supported inside the exponent box
+   M = [0, e]^m of size at most (e + 1)^m (since each variable degree is at most totalDegree
+   ≤ e), and every coefficient satisfies |H.coeff s| ≤ 2^e (since (H.coeff s).natAbs ≤ the
+   support sum ≤ 2^e, and equals 0 outside support), giving 2^(e + 1) + 1 choices per
+   monomial. Restricting coefficients to M is injective on {H | Bounded2 e H}, proving
+   finiteness and #s ≤ (2^(e + 1) + 1)^((e + 1)^m) for any Finset s of such polynomials.
+2. Single-polynomial grid bound (w262656, source lines 41–76). Fix nonzero H with
+   H.totalDegree ≤ e and map it to p ∈ K[X_0, ..., X_{m-1}] via Int.castRingHom K.
+   Injectivity (from CharZero K) gives p ≠ 0 and preserves support, so degreeOf i p ≤ e for
+   each i. Applying schwartz_zippel_sum_degreeOf in ℚ≥0, using #(U i) ≥ R ≥ 1, bounds
+   ∑ i, degreeOf i p / #(U i) ≤ m * e / R; clearing the positive denominators ∏ #(U i) and R
+   and casting back to ℕ yields #{u ∈ ∏ U | aeval u H = 0} * R ≤ m * e * #(∏ U).
+3. Absorbing the factor (w903233, source lines 78–83; v159485, lines 123–141). Induction on m
+   gives 1 + m * e ≤ (e + 1)^m (Bernoulli's inequality). With P = (e + 1)^m ≤ (e + 2)^m = Q,
+   2^(e + 1) + 1 ≤ 2^(e + 2) and m * e ≤ 2^(m * e) yield
+     (2^(e + 1) + 1)^P * (m * e) ≤ 2^((e + 2) P + m * e) ≤ 2^((e + 2)^(m + 2)),
+   since m * e ≤ P ≤ Q and (e + 2) P + P ≤ (e + 2)² Q.
+4. Union bound over all nonzero bounded polynomials (w684976, source lines 143–173). Every
+   exceptional grid tuple lies in the union of zero sets over nonzero H in T = toFinset of
+   step 1. Applying card_biUnion_le, summing step 2 over nonzero H ∈ T (at most #T terms),
+   and applying steps 1 and 3 gives the bound (cast from ℕ to ℝ at line 173).
+
+Boundary and sanity checks: at e = 0 or m = 0, every nonzero Bounded2 e H is a nonzero
+constant polynomial, so it has no zeros and m * e = 0, giving 0 ≤ 0 in step 2 and in the
+intermediate union sum (and 0 ≤ 2^((e + 2)^(m + 2)) * #(∏ U) in the main theorem). At
+e = 1, m = 1, Bounded2 1 H means deg H ≤ 1 and |a₀| + |a₁| ≤ 2, which holds for 13
+polynomials (including 0, so 12 nonzero), inside the (2² + 1)^((1 + 1)¹) = 25 box elements,
+and 25 * 1 = 25 ≤ 2^(3³) = 2²⁷. (1 ≤ R excludes R = 0, where 0 * 0 ≤ RHS holds trivially.)
+
+Called by P.M05309 (effective_height_results) via P.M23267 (valuation_obstruction_of_bounds).
 -/
 
 module
@@ -35,12 +75,12 @@ private theorem finite_bounded_polynomials (e m : ℕ) : {H : MvPolynomial (Fin 
   let g : {H : MvPolynomial (Fin m) ℤ // Bounded2 e H} → (M → Set.Icc (-(2 ^ e : ℤ)) (2 ^ e)) :=
     fun H s => ⟨H.1.coeff s, hcoeff H.1 H.2 s⟩
   have hg : Function.Injective g := by
-    rintro ⟨H, hH⟩ ⟨H', hOneLeH3⟩ hEq
+    rintro ⟨H, hH⟩ ⟨H', hHPrimeBdd⟩ hEq
     refine Subtype.ext (MvPolynomial.ext _ _ fun s => ?_)
     by_cases hs : s ∈ M
     · exact congrArg Subtype.val (congrFun hEq ⟨s, hs⟩)
     · rw [notMem_support_iff.mp fun h => hs (hsupp H hH s h),
-        notMem_support_iff.mp fun h => hs (hsupp H' hOneLeH3 s h)]
+        notMem_support_iff.mp fun h => hs (hsupp H' hHPrimeBdd s h)]
   exact Set.finite_coe_iff.mp (Finite.of_injective g hg)
 
 private theorem grid_zero_count_mul_le {K : Type} [Field K] [CharZero K] {m e : ℕ} (H : MvPolynomial (Fin m) ℤ)
@@ -111,12 +151,12 @@ private theorem card_bounded_polynomials_le (e m : ℕ) (s : Finset (MvPolynomia
         refine card_le_card_of_injOn (fun H x => H.coeff x) ?_ ?_
         · intro H hH
           exact Fintype.mem_piFinset.2 fun x => hcoeff H (hs H (mem_coe.1 hH)) x
-        · intro H hH H' hOneLeH3 h
+        · intro H hH H' hHPrimeInSet h
           refine MvPolynomial.ext _ _ fun x => ?_
           by_cases hx : x ∈ M
           · exact congrFun h ⟨x, hx⟩
           · rw [notMem_support_iff.mp fun h' => hx (hsupp H (hs H (mem_coe.1 hH)) x h'),
-              notMem_support_iff.mp fun h' => hx (hsupp H' (hs H' (mem_coe.1 hOneLeH3)) x h')]
+              notMem_support_iff.mp fun h' => hx (hsupp H' (hs H' (mem_coe.1 hHPrimeInSet)) x h')]
     _ = (2 ^ (e + 1) + 1) ^ #M := by
         rw [Fintype.card_piFinset, prod_const, card_univ, Fintype.card_coe, Int.card_Icc]
         congr 1
@@ -137,13 +177,13 @@ private theorem polynomial_count_factor_le_pow (e m : ℕ) : (2 ^ (e + 1) + 1) ^
   obtain ⟨Q, hQ⟩ : ∃ Q, Q = (e + 2) ^ m := ⟨_, rfl⟩
   have hPQ : P ≤ Q := by rw [hP, hQ]; exact Nat.pow_le_pow_left (by omega) m
   have hmeLeP : m * e ≤ P := by have := one_add_mul_le_succ_pow e m; omega
-  have hPowBound : (e + 2) * P + m * e ≤ (e + 2) ^ (m + 2) := by
+  have hExpSumLePow : (e + 2) * P + m * e ≤ (e + 2) ^ (m + 2) := by
     rw [pow_add, ← hQ]
     nlinarith [Nat.mul_le_mul_right ((e + 2) ^ 2) hPQ, Nat.zero_le (P * e ^ 2), Nat.zero_le (P * e)]
   calc (2 ^ (e + 1) + 1) ^ ((e + 1) ^ m) * (m * e) ≤ 2 ^ ((e + 2) * P) * 2 ^ (m * e) :=
         Nat.mul_le_mul h2 Nat.lt_two_pow_self.le
     _ = 2 ^ ((e + 2) * P + m * e) := by rw [pow_add]
-    _ ≤ 2 ^ (e + 2) ^ (m + 2) := Nat.pow_le_pow_right (by norm_num) hPowBound
+    _ ≤ 2 ^ (e + 2) ^ (m + 2) := Nat.pow_le_pow_right (by norm_num) hExpSumLePow
 
 theorem exceptional_grid_count_bound : ExceptionalTupleCount := by
   intro e m K _ _ U R hR hU
@@ -152,11 +192,11 @@ theorem exceptional_grid_count_bound : ExceptionalTupleCount := by
       (T.filter fun H => H ≠ 0).biUnion fun H => (Fintype.piFinset U).filter fun u => aeval u H = 0 := by
     intro u hu
     rw [Finset.mem_filter] at hu
-    obtain ⟨H, hHMem, hHNonneg3, hMatrixH⟩ := hu.2
+    obtain ⟨H, hWitnessNeZero, hHBounded, hHVanishes⟩ := hu.2
     rw [Finset.mem_biUnion]
-    refine ⟨H, Finset.mem_filter.mpr ⟨?_, hHMem⟩, Finset.mem_filter.mpr ⟨hu.1, hMatrixH⟩⟩
+    refine ⟨H, Finset.mem_filter.mpr ⟨?_, hWitnessNeZero⟩, Finset.mem_filter.mpr ⟨hu.1, hHVanishes⟩⟩
     rw [hT, Set.Finite.mem_toFinset]
-    exact hHNonneg3
+    exact hHBounded
   have hle : #((Fintype.piFinset U).filter fun u => Exceptional2 e u) * R ≤
       #T * (m * e) * #(Fintype.piFinset U) := by
     calc #((Fintype.piFinset U).filter fun u => Exceptional2 e u) * R

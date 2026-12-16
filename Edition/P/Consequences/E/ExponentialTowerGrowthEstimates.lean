@@ -1,6 +1,44 @@
 /- Reading edition
-Proves monotonicity and composition rules for iterated powers of two and bounds two
-explicit expressions by towers of height nine.
+P.M38159 · How are the explicit sum-product thresholds absorbed into height-nine towers?
+
+Here expTower (w719260, P.M26075) is defined recursively by T_0(x) = x and
+T_{j+1}(x) = 2^(T_j(x)) for j, x : ℕ. The exported theorem tower_growth_estimates (w746564,
+source lines 140–141) proves PrimeDefects (w988133, P.M64160, a four-part conjunction of tower
+bounds despite its name): monotonicity in x, x ≤ T_j(x), and the two height-9 absorption
+inequalities below.
+
+1. Basic tower calculus (source lines 9–50). Unfolding T_{j+1}(x) = 2^(T_j(x)) (w584259,
+   line 9), monotonicity in the input (w834081, lines 11–14), x ≤ T_j(x) via x < 2^x
+   (w742445, lines 16–19), additivity T_{i+j}(x) = T_i(T_j(x)) (w890159, lines 21–24), and
+   joint monotonicity in both arguments (w124848, lines 26–29). For j ≥ 1, induction gives
+   2 * T_j(x) ≤ T_j(x + 1) (w216687, lines 31–41); for j ≥ 2, rewriting T_j(x)² =
+   2^(2 * T_{j-1}(x)) gives T_j(x)² ≤ T_j(x + 1) (w614129, lines 43–46), hence
+   y * z ≤ T_j(x + 1) whenever y, z ≤ T_j(x) (w330816, lines 48–50).
+2. Three-set threshold bound (w965375, source lines 52–120). For d, n, u, g : ℕ with
+   a = 3 * 10⁸ * (n + 1)² + d, u = T_3(a), g = 2000 * u⁵, and E = T_5(10⁸ * (g + 1)³),
+     2^((u + 2)³) * (10 * 2^((E + 2)^g))^(10 * (n + 1)) ≤ T_9(10⁹ * (n + 1)² + d).
+   Since a ≥ 3 * 10⁸ ≥ 1, u ≥ T_3(1) = 16 and 10 * (n + 1) ≤ a. Repeatedly squaring and
+   doubling tracks the argument offset from a to a + 10 ≤ 10⁹ * (n + 1)² + d:
+   - u + 2 ≤ T_3(a + 1) and (u + 2)³ ≤ ((u + 2)²)² ≤ T_3(a + 3) (lines 68–75).
+   - Since 16³ = 4096 ≥ 2000 and u⁵ ≥ 1, g + 1 ≤ u⁸ ≤ T_3(a + 3) (lines 76–82).
+   - Since 2000 * 16⁵ = 2097152000 ≥ 10⁸, 10⁸ * (g + 1)³ ≤ (g + 1)⁴ ≤ T_3(a + 5), so
+     E ≤ T_5(T_3(a + 5)) = T_8(a + 5) (lines 83–95).
+   - E + 2 ≤ T_8(a + 6) and g ≤ T_7(a + 6), so (E + 2)^g ≤ 2^(T_7(a + 6) * g) ≤ T_8(a + 7)
+     and 2^((E + 2)^g) ≤ T_9(a + 7) (lines 96–108).
+   - Multiplying by 10 ≤ T_9(a + 7) reaches T_9(a + 8); raising to 10 * (n + 1) ≤ T_8(a + 8)
+     reaches T_9(a + 9); combining with 2^((u + 2)³) ≤ T_4(a + 3) ≤ T_9(a + 9) finishes at
+     T_9(a + 10) (lines 109–120).
+3. Many-term threshold bound (w086902, source lines 122–138). For h, d, n : ℕ with h ≥ 2,
+   h² (n + 1) > 0 cancels the truncated subtraction (h² (n + 1) - 1) + 1 = h² (n + 1). With
+   c = 10⁹ * h⁴ * (n + 1)² + d, h + 1 ≤ c ≤ T_8(c), so
+     (2 * T_9(c))^h = 2^(h * (T_8(c) + 1)) ≤ 2^(T_8(c)²) ≤ 2^(T_8(c + 1)) = T_9(c + 1).
+
+Boundary and sanity checks: T_0(1) = 1, T_1(1) = 2, T_2(1) = 4, T_3(1) = 16. The hypothesis
+j ≥ 1 in w216687 is tight (2 * 2^x = 2^(x + 1); fails at j = 0, x = 2 since 4 > 3), and
+j ≥ 2 in w614129 is sharp (T_2(1)² = 16 = T_2(2), whereas T_1(2)² = 16 > 8 = T_1(3)). The
+hypothesis h ≥ 2 ensures 0 < h² (n + 1) in w086902 (for h = 0, 0 - 1 + 1 = 1 ≠ 0 in ℕ).
+
+Called by P.M05309 (effective_height_results) via P.M64160 (cases_of_input_bound).
 -/
 
 module

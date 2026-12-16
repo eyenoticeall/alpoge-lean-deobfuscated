@@ -1,6 +1,56 @@
 /- Reading edition
-Assembles an energy bound using degree comparison under number field embeddings,
-preservation of exceptional tuples and a height estimate for subtraction by one.
+P.M90448 · How does a unit-equation bound descend to a normalized S-unit valuation bound?
+
+Despite the reading-edition name, the exported theorem energy_bound_of_field_estimates
+(w903589, source lines 32–108) proves DiscriminantToValuationReduction (w795867, P.M64160), not
+an additive energy bound. Given DiscriminantBoundFromGenerators (P.M64160), a function
+G : ℕ → ℕ, and UnitEquationBound G (P.M46938), it establishes
+NonexceptionalSUnitValuationBound G (P.M64160): for r, k, g : ℕ and ε : ℝ with 3k + 2 ≤ g,
+r ≤ g, and 3 ≤ ε * g, any number field K with [K : ℚ] ≤ r, finite prime set S of 𝓞 K,
+s : K, u : Fin k → K, and T : ℝ with 0 ≤ T, s ≠ 0, u j ≠ 0 and u j ≠ 1 for all j,
+valuationOrder2 q s = valuationOrder2 q (u j) = 0 for all q ∉ S, affineHeight2 s ≤ T,
+affineHeight2 (u j) ≤ T, and ¬ Exceptional2 (G g) (Option.elim s u) (P.M51105),
+  (∑ q ∈ S, ∑ j, max 0 (ord_q (u j - 1)) * logNorm2 q) / [K : ℚ]
+    ≤ ∑ q ∈ S, logNorm2 q + (4 r² + 1) T + ε * ∑ j, affineHeight2 (u j) + (2 r² + 2 k + G g).
+Here affineHeight2 x = logHeight₁ x / [K : ℚ], logNorm2 q = log |𝓞 K / q|, and
+valuationOrder2 q x = -WithZero.log (q.valuation K x) (P.M77800). Note 0 < ε is deduced from
+3 ≤ ε * g and 0 ≤ (g : ℝ) (line 74) without being stated as a separate hypothesis.
+
+1. Three helper lemmas (source lines 12–30). Any ring homomorphism φ : K' →+* K between
+   number fields gives [K' : ℚ] ≤ [K : ℚ] via injectivity of φ.toRatAlgHom (w691667, lines
+   12–14), and pushes Exceptional2 e t forward to Exceptional2 e (φ ∘ t) (w598539, lines
+   16–22). For x : K, logHeight₁_sub_le and logHeight₁_one give
+   affineHeight2 (x - 1) ≤ affineHeight2 x + log 2 (w744154, lines 24–30).
+2. Descending to the generated subfield (source lines 34–51). Applying
+   exists_generating_tuple_embedding (P.M41431) to Fin.cons s u yields a number field K',
+   embedding φ : K' →+* K, and generating tuple v : Fin (k + 1) → K' with φ (v 0) = s and
+   φ (v j.succ) = u j. Applying exists_factor_of_surjective (P.M51028, which implements
+   HeightAndValuationDescent from P.M46938) preserves affineHeight2 along φ and gives a finite
+   prime set Q of 𝓞 K' with (∑ p ∈ Q, logNorm2 p) / d' ≤ ∑ q ∈ S, logNorm2 q (where
+   d' = [K' : ℚ] ≥ 1), the normalized valuation-sum inequality for every φ x, and Q-unit
+   descent for nonzero elements. Nonvanishing, ≠ 1, and non-exceptionality (by w598539) pull
+   back to v, and d' ≤ [K : ℚ] ≤ r ≤ g lets UnitEquationBound G apply on K' and Q (lines
+   50–51).
+3. Bounding height and discriminant terms (source lines 52–92). Converting logHeight₁ x =
+   d' * affineHeight2 x and applying w744154 yields
+   ∑ j, (logHeight₁ (v j.succ) + 2 logHeight₁ (v j.succ - 1)) ≤ d' (3 ∑ j, h(u j) + 2 k log 2)
+   (lines 61–72). Using 3 ≤ ε * g and nonnegativity of T, g, k, log 2, and ∑ j, h(u j)
+   absorbs (logHeight₁ (v 0) + ...) / (g + 1) into d' (T + ε ∑ j, h(u j) + 2 k log 2) (lines
+   77–86). DiscriminantBoundFromGenerators applied to v gives
+   log |discr K'| ≤ d' (4 r² T + 2 r²) (lines 87–92).
+4. Pulling valuations up and combining (source lines 93–108). Summing the valuation-descent
+   inequality over j on v j.succ - 1 (since φ (v j.succ - 1) = u j - 1) bounds the K-side
+   normalized sum by the K'-side sum divided by d'. Using log 2 ≤ 1 (lines 104–107),
+   G g ≤ G g * d' (line 101, since d' ≥ 1), and ∑ p ∈ Q, logNorm2 p ≤ d' ∑ q ∈ S, logNorm2 q
+   closes the inequality.
+
+Boundary and sanity checks: for k = 0, r = 1, g = 2, ε = 2, K = ℚ, s = 1, T = 0, S = ∅, and
+G = fun _ => 0 (so Bounded2 0 allows only nonzero constants ±1 and s = 1 is non-exceptional;
+for G 2 ≥ 1, X - 1 makes s = 1 exceptional), all Fin 0 sums vanish and the inequality reduces
+to 0 ≤ 2 + 0 = 2. In w744154, x = -1 ∈ ℚ gives equality: affineHeight2 (-2) = log 2 =
+0 + log 2.
+
+Called by P.M05309 (energy_bound_with_five_level_tower) with P.M02774 and P.M11123.
 -/
 
 module
@@ -35,31 +85,31 @@ private lemma affine_height_sub_one_le {K : Type} [Field K] [NumberField K] (x :
   linarith
 
 theorem energy_bound_of_field_estimates : DiscriminantToValuationReduction := by
-  intro jointInput G hQuadBudget r k g ε hkLeG hLogEq hEpsBound K _ _ hK S s u T hT hs hu hS hSqrtBound hTScale hErrorBound
+  intro hDiscGenBound G hUnitEqBound r k g ε hThreeKAddTwoLe hrLeG hThreeLeEpsG K _ _ hK S s u T hT hs hu hS hsHeightLe huHeightLe hTupleNotExc
   obtain ⟨K', _, _, φ, v, hvImage, hgen⟩ := exists_generating_tuple_embedding K (k + 1) (Fin.cons s u)
   have hv0 : φ (v 0) = s := by simpa using hvImage 0
   have hvs : ∀ j : Fin k, φ (v j.succ) = u j := fun j => by simpa using hvImage j.succ
-  obtain ⟨hHeightEq, Q, hQProp, hHouseZero, hunit⟩ := exists_factor_of_surjective K K' φ S
+  obtain ⟨hHeightEq, Q, hQLogNormLe, hValSumDescent, hunit⟩ := exists_factor_of_surjective K K' φ S
   have hFinrankLe : finrank ℚ K' ≤ finrank ℚ K := finrank_le_of_field_embedding φ
   have hs' : v 0 ≠ 0 := fun h => hs (by rw [← hv0, h, map_zero])
   have hu' : ∀ j : Fin k, v j.succ ≠ 0 ∧ v j.succ ≠ 1 := fun j =>
     ⟨fun h => (hu j).1 (by rw [← hvs j, h, map_zero]), fun h => (hu j).2 (by rw [← hvs j, h, map_one])⟩
   have hNotDegenerate : ¬ Exceptional2 (G g) (fun o : Option (Fin k) => o.elim (v 0) fun j => v j.succ) := by
     intro h
-    apply hErrorBound
+    apply hTupleNotExc
     convert exceptional_map_embedding φ _ _ h using 2 with o
     cases o <;> simp [hv0, hvs]
   have hQ : ∀ p ∉ Q, valuationOrder2 p (v 0) = 0 ∧ ∀ j : Fin k, valuationOrder2 p (v j.succ) = 0 := fun p hp =>
     ⟨hunit _ hs' (fun q hq => by rw [hv0]; exact (hS q hq).1) p hp,
       fun j => hunit _ (hu' j).1 (fun q hq => by rw [hvs j]; exact (hS q hq).2 j) p hp⟩
-  have main := hQuadBudget g k hkLeG K' (hFinrankLe.trans (hK.trans hLogEq))
+  have main := hUnitEqBound g k hThreeKAddTwoLe K' (hFinrankLe.trans (hK.trans hrLeG))
     (v 0) (fun j => v j.succ) hs' hu' hNotDegenerate Q hQ
-  set d' : ℝ := (finrank ℚ K' : ℝ) with hDefEq2
+  set d' : ℝ := (finrank ℚ K' : ℝ) with hdPrimeDef
   have hd' : 1 ≤ d' := by
     have := finrank_pos (R := ℚ) (M := K')
-    rw [hDefEq2]; exact_mod_cast this
+    rw [hdPrimeDef]; exact_mod_cast this
   have hlh : ∀ x : K', logHeight₁ x = d' * affineHeight2 x := fun x => by
-    unfold affineHeight2; rw [← hDefEq2]; field_simp
+    unfold affineHeight2; rw [← hdPrimeDef]; field_simp
   have hHeightSucc : ∀ j : Fin k, affineHeight2 (v j.succ) = affineHeight2 (u j) := fun j => by rw [← hHeightEq, hvs]
   have hX : 0 ≤ ∑ j, affineHeight2 (u j) :=
     sum_nonneg fun j _ => div_nonneg (zero_le_logHeight₁ _) (Nat.cast_nonneg _)
@@ -75,7 +125,7 @@ theorem energy_bound_of_field_estimates : DiscriminantToValuationReduction := by
           rw [← mul_sum, sum_add_distrib, ← mul_sum]
           simp only [sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul]
           ring
-  have hε' : 3 ≤ ε * g := hEpsBound
+  have hε' : 3 ≤ ε * g := hThreeLeEpsG
   have hε : 0 < ε := by nlinarith [(Nat.cast_nonneg g : (0 : ℝ) ≤ g)]
   have hLogTwoNonneg : 0 ≤ Real.log 2 := Real.log_nonneg one_le_two
   have hg0 : (0 : ℝ) ≤ g := Nat.cast_nonneg _
@@ -90,19 +140,19 @@ theorem energy_bound_of_field_estimates : DiscriminantToValuationReduction := by
         mul_nonneg hε.le hX]
     nlinarith [mul_le_mul_of_nonneg_left key (by linarith : (0 : ℝ) ≤ d')]
   have hdisc : Real.log |(discr K' : ℝ)| ≤ d' * (4 * r ^ 2 * T + 2 * r ^ 2) := by
-    refine jointInput r K' (k + 1) v T (hFinrankLe.trans hK) hT hgen fun j => ?_
+    refine hDiscGenBound r K' (k + 1) v T (hFinrankLe.trans hK) hT hgen fun j => ?_
     rw [← hHeightEq, hvImage j]
     refine Fin.cases ?_ (fun i => ?_) j
-    · simpa using hSqrtBound
-    · simpa using hTScale i
+    · simpa using hsHeightLe
+    · simpa using huHeightLe i
   have hPlaceSumLe : (∑ q ∈ S, ∑ j, (max 0 (valuationOrder2 q (u j - 1)) : ℝ) * logNorm2 q) / finrank ℚ K ≤
       (∑ p ∈ Q, ∑ j : Fin k, (max 0 (valuationOrder2 p (v j.succ - 1)) : ℝ) * logNorm2 p) / d' := by
     rw [sum_comm, sum_div, sum_comm, sum_div]
     refine sum_le_sum fun j _ => ?_
-    have := hHouseZero (v j.succ - 1)
+    have := hValSumDescent (v j.succ - 1)
     rwa [map_sub, map_one, hvs] at this
   have hQ' : ∑ p ∈ Q, logNorm2 p ≤ (∑ q ∈ S, logNorm2 q) * d' := by
-    rwa [div_le_iff₀ (by linarith)] at hQProp
+    rwa [div_le_iff₀ (by linarith)] at hQLogNormLe
   have hG : (G g : ℝ) ≤ G g * d' := le_mul_of_one_le_right (Nat.cast_nonneg _) hd'
   refine hPlaceSumLe.trans ?_
   rw [div_le_iff₀ (by linarith)]

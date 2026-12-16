@@ -1,6 +1,44 @@
 /- Reading edition
-Derives a counting estimate for elements of bounded height in number fields using a
-uniform bound on their complex embeddings.
+P.M93612 · How many elements of a number field of degree at most r have affine height at most H?
+
+Despite the misleading proposition name QuadraticUnitCircleCount (w077733, P.M64160), the
+exported theorem card_bound_of_affine_height (w193884, source lines 26–136) is an explicit
+Northcott-type counting bound: for all r, H : ℕ, any number field K with [K : ℚ] ≤ r, and any
+finite set U ⊆ K such that affineHeight2 x ≤ H for all x ∈ U (where affineHeight2 x =
+logHeight₁ x / [K : ℚ], P.M77800),
+  #U ≤ 2^(10 * (r + 1)³ * (H + 1)).
+(Note r = 0 is vacuous because [K : ℚ] ≥ 1 for every number field K.)
+
+1. Complex embeddings bounded by multiplicative height (w125495, source lines 11–24). For any
+   embedding φ : K →+* ℂ and x : K, setting w = InfinitePlace.mk φ gives ‖φ x‖ = w x ≤
+   max (w x) 1 ≤ max (w x) 1 ^ w.mult (since w.mult ≠ 0). Every remaining infinite-place
+   factor max (v x) 1 ^ v.mult and every finite-place factor max (v x) 1 is at least 1, so
+   ‖φ x‖ ≤ mulHeight₁ x by NumberField.mulHeight₁_eq.
+2. Clearing denominators and bounding minimal polynomials (source lines 28–91). Set
+   B = 2^(2 H r) ≥ 1 and C = 2^(4 H r² + r), so (B²)ʳ * 2ʳ = C. For x ∈ U, affineHeight2 x ≤ H
+   and [K : ℚ] ≤ r give logHeight₁ x ≤ H r ≤ 2 H r log 2 = log B (via Real.log_two_gt_d9), so
+   mulHeight₁ x ≤ B. Put n = Algebra.natDenominator x and y = (n : K) * x. Then y is integral
+   over ℤ, n ≠ 0 (from exists_nat_le_mulHeight₁, lines 55–59), and n ≤ mulHeight₁ x ≤ B. By
+   step 1, every complex conjugate satisfies ‖φ y‖ ≤ B². Since deg(minpoly ℚ y) ≤ [K : ℚ] ≤ r
+   and minpoly ℚ y is the image of the integer polynomial minpoly ℤ y
+   (isIntegrallyClosed_eq_field_fractions', line 78), Embeddings.coeff_bdd_of_norm_le gives
+   |(minpoly ℤ y).coeff i| ≤ (B²)ʳ * 2ʳ = C for every i. Thus key x = (n, minpoly ℚ y) maps U
+   into T = [0, 2^(2 H r)] × image(poly, [-C, C]^(r + 1)) (lines 61–91).
+3. Fiber-size bound (source lines 92–117). Fix a = key x₀ = (n₀, p) with n₀ = natDenominator
+   x₀ ≠ 0 and p ≠ 0 (as K elements are algebraic over ℚ). Multiplication by (n₀ : K) injects
+   {x ∈ U | key x = key x₀} into the roots of p mapped into K (lines 98–108), so each fiber
+   has size at most p.natDegree ≤ r, giving #U ≤ r * #T (lines 113–117).
+4. Final counting arithmetic (source lines 119–136). We have
+   #T ≤ (2^(2 H r) + 1) * (2 C + 1)^(r + 1). Using r ≤ 2ʳ, 2^(2 H r) + 1 ≤ 2^(2 H r + 1), and
+   2 C + 1 ≤ 4 C = 2^(4 H r² + r + 2) (since C ≥ 1), the total exponent
+   r + (2 H r + 1 + (4 H r² + r + 2)(r + 1)) is at most 10 (r + 1)³ (H + 1).
+
+Sanity check: at r = 1, H = 1, K = ℚ, affineHeight2 x ≤ 1 selects rationals p/q in lowest
+terms with max(|p|, q) ≤ e ≈ 2.718, namely {0, ±1, ±2, ±1/2} (7 elements); for x = 1/2,
+n = 2 ≤ B = 4 and y = 1 has minpoly X - 1 with coefficients in [-32, 32] (C = 2⁵ = 32),
+giving #U = 7 ≤ 1 * (5 * 65²) = 21125 ≤ 2¹⁶⁰.
+
+Called by P.M05309 (effective_height_results) via P.M23267 (valuation_obstruction_of_bounds).
 -/
 
 module
@@ -18,23 +56,23 @@ private lemma norm_embedding_le_mul_height_one {K : Type} [Field K] [NumberField
   rw [NumberField.mulHeight₁_eq]
   set w := InfinitePlace.mk φ
   have hw : ‖φ x‖ = w x := (InfinitePlace.apply φ x).symm
-  have hOneLeMax4 : ∀ v : InfinitePlace K, 1 ≤ max (v x) 1 ^ v.mult := fun v ↦ one_le_pow₀ (le_max_right _ _)
+  have hInfPlaceFactorGeOne : ∀ v : InfinitePlace K, 1 ≤ max (v x) 1 ^ v.mult := fun v ↦ one_le_pow₀ (le_max_right _ _)
   have hfin : 1 ≤ ∏ᶠ v : FinitePlace K, max (v x) 1 := one_le_finprod fun _ ↦ le_max_right ..
-  have hMinpolyDegLe : 1 ≤ ∏ v ∈ univ.erase w, max (v x) 1 ^ v.mult := one_le_prod₀ fun v _ ↦ hOneLeMax4 v
+  have hOtherInfPlacesGeOne : 1 ≤ ∏ v ∈ univ.erase w, max (v x) 1 ^ v.mult := one_le_prod₀ fun v _ ↦ hInfPlaceFactorGeOne v
   calc ‖φ x‖ ≤ max (w x) 1 := hw ▸ le_max_left _ _
     _ ≤ max (w x) 1 ^ w.mult := le_self_pow₀ (le_max_right _ _) w.mult_ne_zero
     _ ≤ max (w x) 1 ^ w.mult * ∏ v ∈ univ.erase w, max (v x) 1 ^ v.mult :=
-        le_mul_of_one_le_right (zero_le_one.trans (hOneLeMax4 w)) hMinpolyDegLe
+        le_mul_of_one_le_right (zero_le_one.trans (hInfPlaceFactorGeOne w)) hOtherInfPlacesGeOne
     _ = ∏ v : InfinitePlace K, max (v x) 1 ^ v.mult := mul_prod_erase univ (fun v ↦ max (v x) 1 ^ v.mult) (mem_univ w)
-    _ ≤ _ := le_mul_of_one_le_right (zero_le_one.trans (one_le_prod₀ fun v _ ↦ hOneLeMax4 v)) hfin
+    _ ≤ _ := le_mul_of_one_le_right (zero_le_one.trans (one_le_prod₀ fun v _ ↦ hInfPlaceFactorGeOne v)) hfin
 
 theorem card_bound_of_affine_height : QuadraticUnitCircleCount := by
   intro r H K _ _ U hr hU
   set B : ℝ := (2 : ℝ) ^ (2 * H * r) with hB
   have hB1 : 1 ≤ B := one_le_pow₀ (by norm_num)
-  set C : ℕ := 2 ^ (4 * H * r * r + r) with hSum14
+  set C : ℕ := 2 ^ (4 * H * r * r + r) with hCEq
   have hC : (B ^ 2) ^ r * 2 ^ r ≤ (C : ℝ) := by
-    rw [hB, hSum14]; push_cast
+    rw [hB, hCEq]; push_cast
     rw [← pow_mul, ← pow_mul, ← pow_add]
     exact le_of_eq (congrArg _ (by ring))
   let poly : (Fin (r + 1) → ℤ) → ℚ[X] := fun c ↦ ∑ i : Fin (r + 1), monomial (i : ℕ) ((c i : ℤ) : ℚ)
@@ -62,8 +100,8 @@ theorem card_bound_of_affine_height : QuadraticUnitCircleCount := by
     rw [← nsmul_eq_mul, ← Algebra.natDenominator_dvd_iff] at hnx
     rintro h
     exact hn (Nat.eq_zero_of_zero_dvd (h ▸ hnx))
-  have hKeyMaps : ∀ y : K, (minpoly ℚ y).natDegree ≤ r := fun y ↦ (minpoly.natDegree_le y).trans hr
-  have hOneLeBSq : ∀ x ∈ U, key x ∈ T := by
+  have hMinpolyDegLeR : ∀ y : K, (minpoly ℚ y).natDegree ≤ r := fun y ↦ (minpoly.natDegree_le y).trans hr
+  have hKeyMemTarget : ∀ x ∈ U, key x ∈ T := by
     intro x hx
     set n := Algebra.natDenominator x
     set y : K := (n : K) * x
@@ -76,25 +114,25 @@ theorem card_bound_of_affine_height : QuadraticUnitCircleCount := by
     have hcoeff : ∀ i, ‖(minpoly ℚ y).coeff i‖ ≤ C := fun i ↦ by
       refine (NumberField.Embeddings.coeff_bdd_of_norm_le hconj i).trans ?_
       refine le_trans ?_ hC
-      have hMinpolyEq : 1 ≤ B ^ 2 := one_le_pow₀ hB1
-      rw [max_eq_left hMinpolyEq]
-      refine mul_le_mul (pow_le_pow_right₀ hMinpolyEq hr) ?_ (Nat.cast_nonneg _) (by positivity)
+      have hBSqGeOne : 1 ≤ B ^ 2 := one_le_pow₀ hB1
+      rw [max_eq_left hBSqGeOne]
+      refine mul_le_mul (pow_le_pow_right₀ hBSqGeOne hr) ?_ (Nat.cast_nonneg _) (by positivity)
       exact_mod_cast (Nat.choose_le_two_pow _ _).trans (Nat.pow_le_pow_right two_pos hr)
-    have hFiberCardLe := minpoly.isIntegrallyClosed_eq_field_fractions' ℚ (hint x)
+    have hMinpolyMapInt := minpoly.isIntegrallyClosed_eq_field_fractions' ℚ (hint x)
     refine mem_image.2 ⟨fun i ↦ (minpoly ℤ y).coeff i, ?_, ?_⟩
     · refine Fintype.mem_piFinset.2 fun i ↦ mem_Icc.2 (abs_le.1 ?_)
       have := hcoeff i
-      rw [hFiberCardLe, coeff_map] at this
+      rw [hMinpolyMapInt, coeff_map] at this
       have : |((minpoly ℤ y).coeff i : ℝ)| ≤ (C : ℝ) := by
         simpa [Rat.norm_cast_real, Int.norm_eq_abs] using this
       exact_mod_cast this
     · show _ = minpoly ℚ y
-      rw [(minpoly ℚ y).as_sum_range' (r + 1) (Nat.lt_succ_of_le (hKeyMaps y)), ← Fin.sum_univ_eq_sum_range]
+      rw [(minpoly ℚ y).as_sum_range' (r + 1) (Nat.lt_succ_of_le (hMinpolyDegLeR y)), ← Fin.sum_univ_eq_sum_range]
       show ∑ i : Fin (r + 1), monomial (i : ℕ) (((minpoly ℤ y).coeff i : ℤ) : ℚ) = _
       refine sum_congr rfl fun i _ ↦ ?_
-      rw [hFiberCardLe, coeff_map]
+      rw [hMinpolyMapInt, coeff_map]
       rfl
-  have hOneLeC : ∀ a ∈ U.image key, #{x ∈ U | key x = a} ≤ r := by
+  have hKeyFiberCardLe : ∀ a ∈ U.image key, #{x ∈ U | key x = a} ≤ r := by
     intro a ha
     obtain ⟨x₀, -, rfl⟩ := mem_image.1 ha
     set p := minpoly ℚ ((Algebra.natDenominator x₀ : K) * x₀)
@@ -114,26 +152,26 @@ theorem card_bound_of_affine_height : QuadraticUnitCircleCount := by
       _ ≤ Multiset.card (p.map (algebraMap ℚ K)).roots := Multiset.toFinset_card_le _
       _ ≤ (p.map (algebraMap ℚ K)).natDegree := card_roots' _
       _ = p.natDegree := natDegree_map _
-      _ ≤ r := hKeyMaps _
+      _ ≤ r := hMinpolyDegLeR _
   have hUT : #U ≤ r * #T :=
-    calc #U ≤ r * #(U.image key) := card_le_mul_card_image U r hOneLeC
+    calc #U ≤ r * #(U.image key) := card_le_mul_card_image U r hKeyFiberCardLe
       _ ≤ r * #T := Nat.mul_le_mul_left _ (card_le_card fun a ha ↦ by
           obtain ⟨x, hx, rfl⟩ := mem_image.1 ha
-          exact hOneLeBSq x hx)
+          exact hKeyMemTarget x hx)
 
   have hT : #T ≤ (2 ^ (2 * H * r) + 1) * (2 * C + 1) ^ (r + 1) := by
     refine (card_product _ _).le.trans (Nat.mul_le_mul (by rw [card_range]) (card_image_le.trans ?_))
     rw [Fintype.card_piFinset, prod_const, card_univ, Fintype.card_fin, Int.card_Icc]
     exact le_of_eq (congrArg (· ^ (r + 1)) (by omega))
-  have hTwoCLe : 1 ≤ C := Nat.one_le_two_pow
-  have h4 : 2 ^ (4 * H * r * r + r + 2) = 4 * C := by rw [hSum14, pow_add]; ring
-  have hAlgOverAdjoin : 2 * C + 1 ≤ 2 ^ (4 * H * r * r + r + 2) := by omega
+  have hCoeffBoundGeOne : 1 ≤ C := Nat.one_le_two_pow
+  have h4 : 2 ^ (4 * H * r * r + r + 2) = 4 * C := by rw [hCEq, pow_add]; ring
+  have hTwoCAddOneLe : 2 * C + 1 ≤ 2 ^ (4 * H * r * r + r + 2) := by omega
   have hB' : 2 ^ (2 * H * r) + 1 ≤ 2 ^ (2 * H * r + 1) := by
     have := @Nat.one_le_two_pow (2 * H * r)
     rw [pow_succ]; omega
   calc #U ≤ r * #T := hUT
     _ ≤ 2 ^ r * (2 ^ (2 * H * r + 1) * (2 ^ (4 * H * r * r + r + 2)) ^ (r + 1)) :=
-        Nat.mul_le_mul Nat.lt_two_pow_self.le (hT.trans (Nat.mul_le_mul hB' (Nat.pow_le_pow_left hAlgOverAdjoin _)))
+        Nat.mul_le_mul Nat.lt_two_pow_self.le (hT.trans (Nat.mul_le_mul hB' (Nat.pow_le_pow_left hTwoCAddOneLe _)))
     _ = 2 ^ (r + (2 * H * r + 1 + (4 * H * r * r + r + 2) * (r + 1))) := by
         rw [← pow_mul, ← pow_add, ← pow_add]
     _ ≤ 2 ^ (10 * (r + 1) ^ 3 * (H + 1)) := Nat.pow_le_pow_right (by norm_num) (by
