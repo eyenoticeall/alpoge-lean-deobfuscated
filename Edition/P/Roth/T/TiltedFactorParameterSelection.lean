@@ -1,6 +1,46 @@
 /- Reading edition
-Constructs tilted factor system parameters for simple admissible exponents and verifies
-the associated exponential volume inequality from two auxiliary real estimates.
+P.M16407 · How are tilted factor-system parameters chosen for Chernoff-admissible exponents?
+
+In project-03 (namespace ArithmeticCore.Roth2), the sole public theorem
+tilted_factor_parameter_selection (w584251, source lines 95–228) proves
+tiltedFactorParameterSelection (P.M04309, line 120). Given n, d, t : ℕ with 3 ≤ n and 3 ≤ d
+(t = 0 is allowed, giving β = 1) and κ : ℝ satisfying ThueSiegelAdmissibleChernoff n d κ
+(P.M21204, line 34: 2 ≤ κ and d · (4 · (κ − 1))^n ≤ κ^(2 n)) together with 2 · β ≤ d − κ for
+β := 1 / (t + 1) (forcing κ < d), it constructs K, h, e, t₀, ν : ℕ and lam : ℝ satisfying
+factorParameterConditions n d k r K h e t₀ (κ + β) β (P.M77217, line 88, with
+r := factorGroupingRadius n d t and k := truncatedAuxDegreeBound n d t),
+BinaryCertificateParameters n d k K h e t₀ ν (P.M58536, line 101), 0 < e, 0 ≤ lam, and
+  d · (e + lam · ν + 2 · (2 + lam))^(2 n) < (1 + lam)^n · e^(2 n).
+
+1. Gap lower bound (two_mul_kappa_sq_le_three_mul_gap_sq, w318135, source lines 10–38). For any
+   n : ℕ, 3 ≤ d, 2 ≤ κ, and d · (4 · (κ − 1))^n ≤ κ^(2 n), set a := (κ − 2)² / κ² ≤ 1 so
+   1 − a = 4 · (κ − 1) / κ² and d · (1 − a)^n ≤ 1 (at n = 0 this immediately contradicts 3 ≤ d).
+   Bernoulli's inequality gives 1 − n · a ≤ (1 − a)^n, forcing 2 ≤ 3 · n · a and hence
+   2 · κ² ≤ 3 · n · (κ − 2)² (in particular κ > 2).
+2. Strict tilted inequality (auxiliary_dimension_strict_inequality, w718748, source lines 40–93).
+   Assumes 1 ≤ n, 3 ≤ d, 2 ≤ κ < d, the Chernoff bound, 0 < e, 0 ≤ ν, κ · ν ≤ (1 − η) · e, and
+   κ · (η · e) = 8 · n · d². Putting lam := κ − 2 > 0, step 1 and lam · κ < d² give
+   2 · κ³ < 8 · n · lam · d², hence 2 · κ² < lam · η · e and (since 2 + lam = κ)
+   κ · (e + lam · ν + 2 · (2 + lam)) < 2 · (1 + lam) · e (lines 54–70). Squaring, raising to the
+   n-th power, multiplying by d > 0, applying d · (4 · (κ − 1))^n ≤ κ^(2 n), and cancelling
+   κ^(2 n) > 0 gives the strict bound (lines 71–93).
+3. Explicit parameter choice (source lines 98–203). Set β := 1 / (t + 1) ∈ (0, 1],
+   e := 32 · n · d² · (t + 1) (β · e = 32 · n · d²), K := (d − 1) · (n + 2) · (e + 1),
+   h := certificateDegreeBound (2 · (n − 1)) e + K + 4 · n, r := 2 · n · (d + 1) · (t + 1)
+   (β · r = 2 · n · (d + 1)), and k := truncatedAuxDegreeBound n d t. Choose η := β / (4 · κ)
+   (8 · η ≤ 1), x := (1 − η) · e / κ, ν := ⌊x⌋₊, t₀ := ν − 4 · (n − 1), and lam := κ − 2. Derive
+   r ≥ 2, e ≥ 64 · d² ≥ 4, (2 · d)³ ≤ K, x ≥ 16 · n, ν ≥ 4 · n + 2 (so t₀ + 4 · n = ν + 4 and
+   t₀ ≥ 6), 2 · ν ≤ e, and d · t₀ ≤ K.
+4. Assembly (source lines 204–228). Verify 4 · (d + 2) / k ≤ 1 (from 8 · (d + 2) ≤ k) and
+   κ · (η · e) = 8 · n · d², invoke step 2 (lines 211–215), and prove the 16 conjuncts of
+   factorParameterConditions (lines 216–226) and 6 of BinaryCertificateParameters (lines 227–228).
+
+Sanity check: for n = 3, d = 10, t = 1 (β = 1/2), and κ = 9, 10 · 32³ = 327680 ≤ 531441 = 9⁶ and
+2 β = 1 ≤ 10 − 9; step 1 gives 162 ≤ 441. We get e = 19200, η = 1/72, ν = 2103, t₀ = 2095, and
+lam = 7, with 10 · (19200 + 7 · 2103 + 18)⁶ < 8³ · 19200⁶ (1.53 × 10²⁸ < 2.56 × 10²⁸).
+
+Used directly only by P.M24323 (MainBoundsAssembly, line 54, factor_aux_existence_simple_or_sqrt);
+no other direct importers or callers.
 -/
 
 module
@@ -16,19 +56,19 @@ private theorem two_mul_kappa_sq_le_three_mul_gap_sq {n : ℕ} {d κ : ℝ} (hd 
     (hPowLe25 : d * (4 * (κ - 1)) ^ n ≤ κ ^ (2 * n)) : 2 * κ ^ 2 ≤ 3 * n * (κ - 2) ^ 2 := by
   have hKappaPos : 0 < κ := by linarith
   have hKappaSqPos : 0 < κ ^ 2 := by positivity
-  set a : ℝ := (κ - 2) ^ 2 / κ ^ 2 with hA6
+  set a : ℝ := (κ - 2) ^ 2 / κ ^ 2 with haRatioDef
   have ha : 1 + -a = 4 * (κ - 1) / κ ^ 2 := by
-    rw [hA6]
+    rw [haRatioDef]
     field_simp
     ring
   have haLeOne : a ≤ 1 := by
-    rw [hA6, div_le_one hKappaSqPos]
+    rw [haRatioDef, div_le_one hKappaSqPos]
     nlinarith
   have hb := one_add_mul_le_pow (show -2 ≤ -a by linarith) n
-  have hPowEq8 : (1 + -a) ^ n = (4 * (κ - 1)) ^ n / κ ^ (2 * n) := by
+  have hOneSubAPow : (1 + -a) ^ n = (4 * (κ - 1)) ^ n / κ ^ (2 * n) := by
     rw [ha, div_pow, pow_mul]
   have hle : d * (1 + -a) ^ n ≤ 1 := by
-    rw [hPowEq8, mul_div_assoc', div_le_one (by positivity)]
+    rw [hOneSubAPow, mul_div_assoc', div_le_one (by positivity)]
     exact hPowLe25
   have hna : 2 ≤ 3 * (n * a) := by
     by_contra hc
@@ -38,7 +78,7 @@ private theorem two_mul_kappa_sq_le_three_mul_gap_sq {n : ℕ} {d κ : ℝ} (hd 
     have e2 := mul_le_mul_of_nonneg_right hd h1
     linarith
   have hScaledAEq : n * a * κ ^ 2 = n * (κ - 2) ^ 2 := by
-    rw [hA6]
+    rw [haRatioDef]
     field_simp
   nlinarith [mul_le_mul_of_nonneg_right hna hKappaSqPos.le]
 
@@ -49,7 +89,7 @@ private theorem auxiliary_dimension_strict_inequality {n : ℕ} {d κ e ν η : 
   have hKappaPos : 0 < κ := by linarith
   have hnGe : (1 : ℝ) ≤ n := by exact_mod_cast hn
   have hsq := two_mul_kappa_sq_le_three_mul_gap_sq hd hTwoLeKappa hPowLe25
-  set lam : ℝ := κ - 2 with hLamLowerBound
+  set lam : ℝ := κ - 2 with hLamShiftDef
   have hLamNonneg : 0 ≤ lam := by linarith
   have hLamPos : 0 < lam := by
     rcases hLamNonneg.lt_or_eq with h | h
@@ -70,36 +110,36 @@ private theorem auxiliary_dimension_strict_inequality {n : ℕ} {d κ e ν η : 
       rw [this]
       nlinarith
     have h3 : 2 * κ ^ 2 < lam * (η * e) := lt_of_mul_lt_mul_left h2 hKappaPos.le
-    have h4 : 2 + lam = κ := by rw [hLamLowerBound]; ring
+    have h4 : 2 + lam = κ := by rw [hLamShiftDef]; ring
     rw [h4]
     nlinarith
   have hKappaMulNonneg : 0 ≤ κ * (e + lam * ν + 2 * (2 + lam)) := by positivity
   have hKappaMulSqLt : (κ * (e + lam * ν + 2 * (2 + lam))) ^ 2 < (2 * (1 + lam) * e) ^ 2 :=
     pow_lt_pow_left₀ hKappaMulLt hKappaMulNonneg two_ne_zero
-  have hPowEq8 : ((κ * (e + lam * ν + 2 * (2 + lam))) ^ 2) ^ n < ((2 * (1 + lam) * e) ^ 2) ^ n :=
+  have hPowNLt : ((κ * (e + lam * ν + 2 * (2 + lam))) ^ 2) ^ n < ((2 * (1 + lam) * e) ^ 2) ^ n :=
     pow_lt_pow_left₀ hKappaMulSqLt (by positivity) (by omega)
   have hL : ((κ * (e + lam * ν + 2 * (2 + lam))) ^ 2) ^ n =
       κ ^ (2 * n) * (e + lam * ν + 2 * (2 + lam)) ^ (2 * n) := by
     rw [← pow_mul, mul_pow]
   have hR : ((2 * (1 + lam) * e) ^ 2) ^ n = (4 * (κ - 1)) ^ n * ((1 + lam) ^ n * e ^ (2 * n)) := by
-    have : (2 * (1 + lam) * e) ^ 2 = (4 * (κ - 1)) * ((1 + lam) * e ^ 2) := by rw [hLamLowerBound]; ring
+    have : (2 * (1 + lam) * e) ^ 2 = (4 * (κ - 1)) * ((1 + lam) * e ^ 2) := by rw [hLamShiftDef]; ring
     rw [this, mul_pow, mul_pow (1 + lam), ← pow_mul]
-  rw [hL, hR] at hPowEq8
-  have hdPos8 : 0 < d := by linarith
+  rw [hL, hR] at hPowNLt
+  have hdCastPos : 0 < d := by linarith
   have hKappaEvenPowPos : 0 < κ ^ (2 * n) := by positivity
   have hB : 0 ≤ (1 + lam) ^ n * e ^ (2 * n) := by positivity
   have hEvenPowProductLt : κ ^ (2 * n) * (d * (e + lam * ν + 2 * (2 + lam)) ^ (2 * n)) <
       κ ^ (2 * n) * ((1 + lam) ^ n * e ^ (2 * n)) := by
     calc κ ^ (2 * n) * (d * (e + lam * ν + 2 * (2 + lam)) ^ (2 * n))
         = d * (κ ^ (2 * n) * (e + lam * ν + 2 * (2 + lam)) ^ (2 * n)) := by ring
-      _ < d * ((4 * (κ - 1)) ^ n * ((1 + lam) ^ n * e ^ (2 * n))) := mul_lt_mul_of_pos_left hPowEq8 hdPos8
+      _ < d * ((4 * (κ - 1)) ^ n * ((1 + lam) ^ n * e ^ (2 * n))) := mul_lt_mul_of_pos_left hPowNLt hdCastPos
       _ = (d * (4 * (κ - 1)) ^ n) * ((1 + lam) ^ n * e ^ (2 * n)) := by ring
       _ ≤ κ ^ (2 * n) * ((1 + lam) ^ n * e ^ (2 * n)) := mul_le_mul_of_nonneg_right hPowLe25 hB
   exact lt_of_mul_lt_mul_left hEvenPowProductLt hKappaEvenPowPos.le
 
 theorem tilted_factor_parameter_selection : tiltedFactorParameterSelection := by
   intro n d t hn hd κ hκ hβ
-  obtain ⟨hTwoLeKappa, hPowLe25⟩ := hκ
+  obtain ⟨hTwoLeKappa, hChernoffBound⟩ := hκ
   set β : ℝ := 1 / ((t : ℝ) + 1) with hBetaDef
   set e : ℕ := rothBaseParameter n d t with he
   set K : ℕ := rothDegreeCorrection n d t with hK
@@ -127,7 +167,7 @@ theorem tilted_factor_parameter_selection : tiltedFactorParameterSelection := by
       _ ≤ 32 * n * d ^ 2 * (t + 1) := by gcongr <;> omega
   have hNineLeDSq : 9 ≤ d ^ 2 := le_trans (by norm_num) (Nat.pow_le_pow_left hd 2)
   have hFourLeE : 4 ≤ e := by omega
-  have hCubeLt : (2 * d) ^ 3 ≤ K := by
+  have hTwoDCubeLeK : (2 * d) ^ 3 ≤ K := by
     have hEightDLe : 8 * d ≤ 256 * (d - 1) := by omega
     calc (2 * d) ^ 3 = 8 * d * d ^ 2 := by ring
       _ ≤ 256 * (d - 1) * d ^ 2 := Nat.mul_le_mul_right _ hEightDLe
@@ -143,7 +183,7 @@ theorem tilted_factor_parameter_selection : tiltedFactorParameterSelection := by
     rw [div_one] at this
     exact this
   have hnGe : (3 : ℝ) ≤ n := by exact_mod_cast hn
-  have hdPos8 : (3 : ℝ) ≤ d := by exact_mod_cast hd
+  have hdGeThree : (3 : ℝ) ≤ d := by exact_mod_cast hd
   have hKappaPos : 0 < κ := by linarith
   have hKappaAddBetaLeD : κ + β ≤ d := by linarith
   have hKappaLeD : κ ≤ d := by linarith
@@ -196,9 +236,9 @@ theorem tilted_factor_parameter_selection : tiltedFactorParameterSelection := by
   have hSumEq : t₀ + 4 * n = ν + 4 := by omega
   have hSumEqReal : (t₀ : ℝ) + 4 * n = ν + 4 := by exact_mod_cast hSumEq
   have hκν : κ * ν ≤ κ * x := mul_le_mul_of_nonneg_left hNuLeX hKappaPos.le
-  have hTwoNuLeE2 : (2 : ℝ) * ν ≤ e := by
+  have hTwoNuLeEReal : (2 : ℝ) * ν ≤ e := by
     linarith [mul_le_mul_of_nonneg_right hTwoLeKappa (Nat.cast_nonneg ν : (0 : ℝ) ≤ ν), mul_nonneg hEtaPos.le heCastPos.le]
-  have hTwoNuLeE : 2 * ν ≤ e := by exact_mod_cast hTwoNuLeE2
+  have hTwoNuLeE : 2 * ν ≤ e := by exact_mod_cast hTwoNuLeEReal
   have htZeroLeE : t₀ ≤ e := by omega
   have hdt : d * t₀ ≤ K := by
     calc d * t₀ ≤ d * e := Nat.mul_le_mul_left d htZeroLeE
@@ -215,7 +255,7 @@ theorem tilted_factor_parameter_selection : tiltedFactorParameterSelection := by
     linarith
   have hKappaEta : κ * (η * e) = 8 * n * d ^ 2 := by
     linear_combination ((e : ℝ) / 4) * hFourKappaEtaEq + (1 / 4 : ℝ) * hBetaMulE
-  have hKappaEstimate := auxiliary_dimension_strict_inequality (n := n) (d := (d : ℝ)) (by omega) hdPos8 hTwoLeKappa hKappaLtD hPowLe25 heCastPos
+  have hKappaEstimate := auxiliary_dimension_strict_inequality (n := n) (d := (d : ℝ)) (by omega) hdGeThree hTwoLeKappa hKappaLtD hChernoffBound heCastPos
     (Nat.cast_nonneg ν) (by linarith) hKappaEta
   refine ⟨K, h, e, t₀, ν, κ - 2, ?_, ?_, by omega, by linarith, hKappaEstimate⟩
   · unfold factorParameterConditions

@@ -1,6 +1,49 @@
 /- Reading edition
-Projects fixed-weight Witt multi-indices away from one coordinate and compares weighted
-simplex counts to derive a strict cardinality inequality under a tilted weight condition.
+P.M64528 · Why does a tilted volume inequality beat the restricted Witt monomial count?
+
+In project-03 (namespace ArithmeticCore.Roth2), aux_dimension_of_tilted_bound (w422701, source
+lines 285–287) proves LambdaAuxiliaryCriterion (P.M58536, line 52): for n, d, e, ν : ℕ and lam : ℝ
+with 1 ≤ n, 0 < e, 0 ≤ lam, and d · (e + lam · ν + 2 · (2 + lam))^(2 n) < (1 + lam)^n · e^(2 n),
+CommonWeightedAuxiliaryExists n d e ν holds (d = 0, ν = 0, and lam = 0 are all permitted). Here
+exactWeightIndices p n e (P.M64716, line 12) is {a | indexWeight p 1 a = e} and
+restrictedWeightIndices p n e ν (P.M64716, line 14) adds indexWeight p firstSlotWeight a < ν over
+the 2 n coordinates (l, j) ∈ Fin 2 × Fin n with coordWeight p (l, j) = p^(j + 1) / p^n.
+
+1. Splitting off the base coordinate (source lines 14–74). Isolate baseCoord4 hn := (1, 0)
+   (w952896, line 18, weight p / p^n, firstSlotWeight 1 = 0) from the remaining 2 n − 1 coordinates
+   via tailCoord : Fin n ⊕ Fin (n − 1) → CoordIndex (binaryDepth n) (w632895, lines 14–16), sending
+   .inl j to (0, j) and .inr j to (1, j + 1). Prove tailCoord is injective and partitions the
+   complement of baseCoord4 (lines 20–43), splitting ∑ v, f v and indexWeight p ω a into base plus
+   tail (sum_eq_base_add_sum_tail, index_weight_eq_base_add_sum_tail, lines 45–66).
+2. Tilted upper bound on restricted indices (source lines 76–190). Set
+   tiltedTailWeight p n lam s := (1 + lam · firstSlotWeight (tailCoord s).1.1) · coordWeight p
+   (tailCoord s) > 0 (w376250, lines 76–81) and tailIndex2 a (w287886, lines 83–84) for the
+   restriction of a to tailCoord. Compute its weight, its product (1 + lam)^n · Π (lines 100–105,
+   where Π := ∏ s, coordWeight p (tailCoord s)), and the sum bound ≤ 2 · (2 + lam) using
+   ∑_{j<m} q^(j+1) ≤ 2 · q^m for q = p ≥ 2 (lines 111–146). Injectivity of tailIndex2 on fixed
+   total weight (eq_of_index_weight_eq_of_tail_eq, lines 149–162) and P.M19582's
+   extended_state_factor_count_le (v708517, line 26) yield restricted_indices_tilted_upper_bound
+   (w910632, lines 164–190): ncard ≤ (e + lam · ν + 2 · (2 + lam))^(2 n − 1) / ((2 n − 1)! ·
+   (1 + lam)^n · Π).
+3. Simplex lower bound on exact-weight indices (source lines 192–245). Define completeIndex p hn e
+   b (w390922, lines 192–193) by setting the base coordinate to e · p^(n − 1) − ∑ s, b s · p^j. For
+   any tail vector b of untilted weight < e, the subtraction does not underflow and the total
+   weight equals e (index_weight_complete_index_of_lt, w628655, lines 205–232). Injectivity plus
+   P.M19582's volume_le_ncard_weight_lt (w574760, line 18, using 0 < e) gives
+   volume_le_card_exact_weight_indices (w947495, lines 234–245): e^(2 n − 1) / ((2 n − 1)! · Π) ≤
+   (exactWeightIndices p n e).ncard.
+4. Exponent drop and conclusion (source lines 247–287). With E := e + lam · ν + 2 · (2 + lam) ≥ e
+   > 0, d · E^(2 n) < (1 + lam)^n · e^(2 n) implies d · E^(2 n − 1) < (1 + lam)^n · e^(2 n − 1),
+   giving d · (restrictedWeightIndices p n e ν).ncard < (exactWeightIndices p n e).ncard
+   (restricted_ncard_lt_of_tilted_bound, w999206, lines 247–281). Applying P.M87136's
+   aux_exists_of_index_count (w158426, line 156) for every prime p completes the proof.
+
+Sanity check: for n = 1, p = 2, e = 2, ν = 1, and lam = 1, both coordinates (0, 0) and (1, 0) have
+weight 1, so Π = 1 and 2 n − 1 = 1. Here exactWeightIndices = {(2, 0), (1, 1), (0, 2)} (size 3 ≥
+2 = e) and restrictedWeightIndices = {(0, 2)} (size 1 ≤ 4.5 = (2 + 1 + 6) / (1! · 2 · 1)).
+
+Used directly only by P.M24323 (MainBoundsAssembly, line 54, factor_aux_existence_simple_or_sqrt);
+the 28 other public declarations in section Count have 0 external callers.
 -/
 
 module
@@ -155,15 +198,15 @@ theorem eq_of_index_weight_eq_of_tail_eq (hn : 1 ≤ n) {a b : WittMultiIndex (b
     (hb : indexWeight p 1 b = γ) (h : tailIndex2 a = tailIndex2 b) : a = b := by
   have hs : ∀ s, a (tailCoord s) = b (tailCoord s) := fun s => DFunLike.congr_fun h s
   ext v
-  by_cases hWitness : v = baseCoord4 hn
-  · subst hWitness
+  by_cases hvEqBase : v = baseCoord4 hn
+  · subst hvEqBase
     have e1 := index_weight_eq_base_add_sum_tail (p := p) hn 1 a
     have e2 := index_weight_eq_base_add_sum_tail (p := p) hn 1 b
     simp only [hs, Pi.one_apply, one_mul] at e1 e2
     have hd := coord_weight_pos (p := p) (baseCoord4 hn)
     have h' : (a (baseCoord4 hn) : ℝ) * coordWeight p (baseCoord4 hn) = b (baseCoord4 hn) * coordWeight p (baseCoord4 hn) := by linarith
     exact_mod_cast mul_right_cancel₀ hd.ne' h'
-  · obtain ⟨s, rfl⟩ := exists_tail_coord_of_ne_base hn v hWitness
+  · obtain ⟨s, rfl⟩ := exists_tail_coord_of_ne_base hn v hvEqBase
     exact hs s
 
 theorem restricted_indices_tilted_upper_bound (hn : 1 ≤ n) {lam : ℝ} (hLamLowerBound : 0 ≤ lam) (e ν : ℕ) :
@@ -189,7 +232,7 @@ theorem restricted_indices_tilted_upper_bound (hn : 1 ≤ n) {lam : ℝ} (hLamLo
   rw [card_binary_tail_indices hn, prod_tilted_tail_weight] at h2
   refine (Nat.cast_le.2 h1).trans (h2.trans ?_)
   have hS : 0 ≤ ∑ s, tiltedTailWeight p n lam s := Finset.sum_nonneg fun s _ => (hw s).le
-  have hLamPos3 : 0 < 1 + lam := by linarith
+  have hOneAddLamPos : 0 < 1 + lam := by linarith
   have hP : 0 < ∏ s, coordWeight p (tailCoord (n := n) s) := Finset.prod_pos fun s _ => coord_weight_pos (p := p) _
   apply div_le_div_of_nonneg_right _ (by positivity)
   exact pow_le_pow_left₀ (by linarith) (by linarith [sum_tilted_tail_weight_le (p := p) hn hLamLowerBound]) _
@@ -252,21 +295,21 @@ theorem volume_le_card_exact_weight_indices (hn : 1 ≤ n) (e : ℕ) (he : 0 < e
 theorem restricted_ncard_lt_of_tilted_bound (hn : 1 ≤ n) {d e ν : ℕ} {lam : ℝ} (he : 0 < e) (hLamLowerBound : 0 ≤ lam)
     (h : (d : ℝ) * ((e : ℝ) + lam * ν + 2 * (2 + lam)) ^ (2 * n) < (1 + lam) ^ n * (e : ℝ) ^ (2 * n)) :
     d * (restrictedWeightIndices p n e ν).ncard < (exactWeightIndices p n e).ncard := by
-  have hValBound := restricted_indices_tilted_upper_bound (p := p) hn hLamLowerBound e ν
-  have hDegreeEstimate := volume_le_card_exact_weight_indices (p := p) hn e he
+  have hRestrictedUpper := restricted_indices_tilted_upper_bound (p := p) hn hLamLowerBound e ν
+  have hExactLower := volume_le_card_exact_weight_indices (p := p) hn e he
   obtain ⟨E, hE⟩ : ∃ E, E = (e : ℝ) + lam * ν + 2 * (2 + lam) := ⟨_, rfl⟩
-  rw [← hE] at h hValBound
-  have hEPos : (0 : ℝ) < e := by exact_mod_cast he
+  rw [← hE] at h hRestrictedUpper
+  have heCastPos : (0 : ℝ) < e := by exact_mod_cast he
   have heE : (e : ℝ) ≤ E := by
     have := mul_nonneg hLamLowerBound (Nat.cast_nonneg (α := ℝ) ν)
     linarith
-  have hEpos : 0 < E := hEPos.trans_le heE
-  have hLamPos3 : 0 < 1 + lam := by linarith
+  have hEpos : 0 < E := heCastPos.trans_le heE
+  have hOneAddLamPos : 0 < 1 + lam := by linarith
   have hN : 2 * n = (2 * n - 1) + 1 := by omega
   have h' : (d : ℝ) * E ^ (2 * n - 1) < (1 + lam) ^ n * (e : ℝ) ^ (2 * n - 1) := by
     rw [hN, pow_succ, pow_succ] at h
     have h2 : (1 + lam) ^ n * (e : ℝ) ^ (2 * n - 1) * e ≤ (1 + lam) ^ n * (e : ℝ) ^ (2 * n - 1) * E :=
-      mul_le_mul_of_nonneg_left heE (mul_nonneg (pow_pos hLamPos3 n).le (pow_nonneg hEPos.le _))
+      mul_le_mul_of_nonneg_left heE (mul_nonneg (pow_pos hOneAddLamPos n).le (pow_nonneg heCastPos.le _))
     have h3 : (d : ℝ) * E ^ (2 * n - 1) * E < (1 + lam) ^ n * (e : ℝ) ^ (2 * n - 1) * E :=
       calc (d : ℝ) * E ^ (2 * n - 1) * E = d * (E ^ (2 * n - 1) * E) := by ring
         _ < (1 + lam) ^ n * ((e : ℝ) ^ (2 * n - 1) * e) := h
@@ -282,7 +325,7 @@ theorem restricted_ncard_lt_of_tilted_bound (hn : 1 ≤ n) {d e ν : ℕ} {lam :
     nlinarith
   have hfin : ((d * (restrictedWeightIndices p n e ν).ncard : ℕ) : ℝ) < (exactWeightIndices p n e).ncard := by
     push_cast
-    exact (mul_le_mul_of_nonneg_left hValBound (Nat.cast_nonneg d)).trans_lt (hmid.trans_le hDegreeEstimate)
+    exact (mul_le_mul_of_nonneg_left hRestrictedUpper (Nat.cast_nonneg d)).trans_lt (hmid.trans_le hExactLower)
   exact_mod_cast hfin
 
 end Count
