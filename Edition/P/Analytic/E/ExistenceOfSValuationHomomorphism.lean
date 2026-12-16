@@ -1,6 +1,34 @@
 /- Reading edition
-Constructs a homomorphism from Kˣ to integer vectors indexed by S that records the p-adic
-valuation of each nonzero algebraic integer at every prime of S.
+P.M53333 (project-zeros) · How is the S-adic valuation homomorphism Kˣ →* Multiplicative (S → ℤ) built?
+
+For a number field K and a finite set S : Finset (Ideal (𝓞 K)) with hS : ∀ p ∈ S, p.IsMaximal,
+exists_sValuation_hom (w121735, source lines 16–50) produces a monoid homomorphism
+V : Kˣ →* Multiplicative (S → ℤ) such that whenever x : 𝓞 K and u : Kˣ satisfy (u : K) = (x : K)
+and p : S, Multiplicative.toAdd (V u) p = (primeMultiplicity K (Ideal.span {x}) p.1 : ℤ), where
+primeMultiplicity (v490912, P.M51919) counts p.1 in UniqueFactorizationMonoid.normalizedFactors.
+
+1. Lift each p : S to w p : IsDedekindDomain.HeightOneSpectrum (𝓞 K) using hS and p.1 ≠ ⊥ (from
+   Ring.ne_bot_of_isMaximal_of_not_isField and RingOfIntegers.not_isField K), and record that the
+   principal fractional ideal spanSingleton (u : K) is nonzero for every u : Kˣ (lines 20–24).
+2. Define V via MonoidHom.mk' sending u to Multiplicative.ofAdd (fun p => FractionalIdeal.count K
+   (w p) (spanSingleton (u : K))). Multiplicativity reduces coordinatewise to
+   spanSingleton_mul_spanSingleton and FractionalIdeal.count_mul (lines 25–33).
+3. Given (u : K) = (x : K), deduce x ≠ 0 from u.ne_zero and hence Ideal.span {x} ≠ 0 (lines 35–40).
+   Rewrite spanSingleton (u : K) via FractionalIdeal.coeIdeal_span_singleton and evaluate with
+   FractionalIdeal.count_coe (lines 41–42), then unfold primeMultiplicity and identify the
+   Associates.mk factor count with Multiset.count in normalizedFactors (lines 43–50).
+
+Convention and boundary cases: V uses the additive exponent convention (positive at zeros, negative
+at poles), wrapped in Multiplicative so that V (a * b) = V a * V b corresponds to addition in S → ℤ.
+S may be empty (S → ℤ is trivial and V is constantly 1). Unlike P.M07319, hS is actively used here
+to form HeightOneSpectrum. For x ∈ (𝓞 K)ˣ, Ideal.span {x} = ⊤ gives multiplicity 0 at every p ∈ S.
+The theorem states the multiplicity formula only for integral u with (u : K) = (x : K), though
+multiplicativity extends it immediately to fractions (x : K) / (y : K).
+
+Small-case check: for K = ℚ and S = {Ideal.span {2}, Ideal.span {3}}, u = 12 = 2 ^ 2 * 3 maps to
+(2) ↦ 2, (3) ↦ 1, while u = 3 / 4 = 2 ^ (-2) * 3 maps to (2) ↦ -2, (3) ↦ 1.
+
+Used directly only by P.M26586 (line 42) to construct the S-unit valuation lattice Λ.
 -/
 
 import Mathlib

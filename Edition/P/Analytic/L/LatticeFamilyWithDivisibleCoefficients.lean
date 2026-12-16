@@ -1,6 +1,32 @@
 /- Reading edition
-For a lattice Λ in ℤ^ι containing m ℤ^ι, finds a family in Λ such that any combination
-equal to n times a lattice vector has all coefficients divisible by n.
+P.M04815 (project-zeros) · How does a finite-index sublattice of ℤ^ι yield n-divisible coefficients?
+
+Let ι be a finite type with decidable equality, Λ : Submodule ℤ (ι → ℤ), m : ℤ with hm : 0 < m such
+that hΛ : ∀ v : ι → ℤ, m • v ∈ Λ, and n : ℤ. Then exists_family_coeffs_dvd_of_smul_mem (w265216,
+source lines 14–49) produces b : ι → (ι → ℤ) taking values in Λ such that whenever w ∈ Λ and
+c : ι → ℤ satisfy ∑ i, c i • b i = n • w, we have n ∣ c i for every i : ι.
+
+1. Since ℤ is a PID, Submodule.basisOfPid (Pi.basisFun ℤ ι) Λ gives a ℤ-basis B : Fin k → Λ for
+   some k : ℕ (line 19).
+2. Prove k = Fintype.card ι by antisymmetry (lines 20–36). Submodule.finrank_le Λ gives
+   k ≤ Fintype.card ι (lines 22–24). Conversely, the vectors m • Pi.single i 1 lie in Λ by hΛ and
+   are ℤ-linearly independent because hm.ne' cancels m in each coordinate, giving Fintype.card ι ≤ k
+   via fintype_card_le_finrank (lines 25–36).
+3. Fix e : ι ≃ Fin k from Fintype.equivFinOfCardEq hk.symm and set b i = (B (e i) : ι → ℤ)
+   (lines 37–38). Thus b is an actual ℤ-basis of Λ reindexed by ι, independent of n, c, and w.
+4. Given ∑ j, c j • b j = n • w with w ∈ Λ, lift the equality into Λ via Subtype.ext, apply
+   B.repr · (e i), and simplify via Module.Basis.repr_self to obtain c i = n * B.repr ⟨w, hw⟩ (e i),
+   witnessing n ∣ c i (lines 39–49).
+
+Boundary cases: n is an arbitrary integer — n = 0 works (∑ c i • b i = 0 forces every c i = 0, so
+0 ∣ c i), n = ±1 is trivial, and n < 0 works unchanged. Empty ι is allowed (k = 0, b is empty, and
+the divisibility claim is vacuous). The condition 0 < m is used only via hm.ne' (m = 1 gives Λ = ⊤;
+m = 0 is excluded since Λ = ⊥ would force b = 0, failing for c = 1, w = 0, n = 2).
+
+Small-case check: for ι = Fin 1, Λ = 2ℤ ⊆ ℤ, m = 2, and n = 3, take b 0 = ![2] (up to sign). If
+c 0 • b 0 = 3 • ![2 * k] with k : ℤ, then 2 * c 0 = 6 * k, so c 0 = 3 * k and 3 ∣ c 0.
+
+Used directly only by P.M26586 (line 113) to turn the S-unit valuation lattice into free generators.
 -/
 
 import Mathlib

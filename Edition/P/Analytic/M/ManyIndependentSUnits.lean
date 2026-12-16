@@ -1,6 +1,64 @@
 /- Reading edition
-Produces at least n raised to the number of primes plus complex places of S-units that are
-pairwise distinct modulo n-th powers, using valuations of prime powers.
+P.M26586 (project-zeros) · How many S-units of a number field are distinct modulo n-th powers?
+
+For a number field K, let n : ℕ with hn : 3 ≤ n, let ζ : K satisfy hζ : IsPrimitiveRoot ζ n, and
+let S : Finset (Ideal (𝓞 K)) satisfy hS : ∀ p ∈ S, p.IsMaximal. Then exists_many_independent_sUnits
+(w295323, source lines 36–189) produces a finset F : Finset Kˣ such that
+  n ^ (S.card + nrComplexPlaces K) ≤ F.card,
+every u ∈ F lies in sUnitSubgroup K S (w066961, P.M51919), and any u, v ∈ F satisfying
+u * v⁻¹ ∈ nthPowerSubgroup K n (w223195, P.M63431) are equal.
+
+Two private helpers precede the main theorem:
+- maxIdeal_ne_bot (w314306, lines 24–25): every maximal ideal p : Ideal (𝓞 K) satisfies p ≠ ⊥, via
+  Ideal.bot_lt_of_maximal and RingOfIntegers.not_isField K.
+- valuation_prime_pow (w645989, lines 27–34): for maximal p, arbitrary q : Ideal (𝓞 K), and m : ℕ,
+  primeMultiplicity K (p ^ m) q = if q = p then m else 0 (v490912, P.M51919).
+
+Proof of exists_many_independent_sUnits:
+1. Setup (lines 42–79). Obtain the valuation homomorphism V : Kˣ →* Multiplicative (S → ℤ) at
+   line 42 via P.M53333, and a uniform exponent m > 0 making every nonzero ideal's m-th power
+   principal at line 43 via P.M02017. Put U := sUnitSubgroup K S, define the sublattice
+   Λ : Submodule ℤ (S → ℤ) as the image of U under toAdd ∘ V (lines 56–64), and let
+   ι₀ : (𝓞 K)ˣ →* Kˣ be the natural unit embedding. By P.M37870, ι₀ maps (𝓞 K)ˣ into U
+   (lines 68–73), and toAdd (V (ι₀ u)) = 0 because Ideal.span {u} = ⊤ = 1 (lines 74–79).
+2. Finite-index inclusion m • (S → ℤ) ⊆ Λ (lines 80–112). For each p : S, pick x : 𝓞 K with
+   Ideal.span {x} = p.1 ^ m (necessarily x ≠ 0) and set π p = Units.mk0 x. By P.M37870 and
+   IsPrime.le_of_pow_le, π p ∈ U; by valuation_prime_pow, toAdd (V (π p)) = (m : ℤ) • Pi.single p 1.
+   Taking the ℤ-linear combination with coefficients v p yields (m : ℤ) • v ∈ Λ for all v : S → ℤ.
+3. Lattice lifts and global units (lines 113–123). P.M04815 yields b : S → (S → ℤ) in Λ such that
+   ∑ c i • b i = n • w (w ∈ Λ) implies n ∣ c i; choose s : S → Kˣ in U with toAdd (V (s i)) = b i.
+   Extracting hnPos : 0 < n (line 116), P.M17010 gives n ∣ Units.torsionOrder K and P.M30302 gives
+   F₀ : Finset (𝓞 K)ˣ with n ^ (Units.rank K + 1) ≤ F₀.card, pairwise distinct modulo (𝓞 K)ˣⁿ.
+   Define f (u, c) = ι₀ u * ∏ i, s i ^ (c i : ℕ) ∈ U, so toAdd (V (f (u, c))) = ∑ (c i : ℤ) • b i.
+4. Coset distinctness on F₀ ×ˢ univ (lines 124–168). Suppose β : Kˣ satisfies
+   β ^ n = f (u, c) * (f (u', c'))⁻¹. First P.M09203 puts β ∈ U (lines 130–131). Applying toAdd ∘ V
+   gives ∑ (c i - c' i) • b i = n • toAdd (V β), so P.M04815 gives n ∣ c i - c' i, and
+   |c i - c' i| < n forces c = c' (lines 132–146). Cancelling the s i factors leaves
+   β ^ n = ι₀ (u * u'⁻¹), whence n • toAdd (V β) = 0 and thus V β = 1 (lines 148–159). P.M07319
+   lifts β to γ : (𝓞 K)ˣ with ι₀ γ = β (lines 160–161); injectivity of Units.map gives
+   u * u'⁻¹ = γ ^ n, so u = u' by F₀'s distinctness property (lines 162–168).
+5. Assembly (lines 169–189). Set F = (F₀ ×ˢ univ).image f. Applying step 4 with β = 1 shows f is
+   injective on F₀ ×ˢ univ (lines 170–172), giving F.card = F₀.card * n ^ S.card (lines 173–174).
+   From card_eq_nrRealPlaces_add_nrComplexPlaces and unfolding Units.rank,
+   nrComplexPlaces K ≤ Units.rank K + 1, so n ^ (S.card + nrComplexPlaces K) ≤
+   n ^ (Units.rank K + 1) * n ^ S.card ≤ F₀.card * n ^ S.card = F.card (lines 175–182).
+   Membership in U and distinctness modulo nthPowerSubgroup K n follow from step 3 and step 4
+   (lines 183–189).
+
+Boundary cases: S may be empty (S.card = 0, Λ is the zero module on ∅ → ℤ, and F = F₀.image ι₀). In
+valuation_prime_pow, q need not be maximal or nonzero, and m = 0 gives multiplicity 0. Although
+hn : 3 ≤ n is assumed (which together with hζ forces nrRealPlaces K = 0, so
+nrComplexPlaces K = Units.rank K + 1), the proof does not use nrRealPlaces K = 0: it extracts
+0 < n at line 116 and bounds nrComplexPlaces K ≤ Units.rank K + 1 directly for any number field K.
+
+Small-case check: for K = ℚ(ζ₃) and n = 3, nrRealPlaces K = 0, nrComplexPlaces K = 1,
+Units.rank K = 0, and Units.torsionOrder K = 6 (cubes in μ₆ are {±1}, leaving 3 cosets). With
+S = ∅ the bound is 3 ^ 1 = 3 (e.g. {1, ζ₃, ζ₃²}); with S = {Ideal.span {1 - ζ₃}} the bound is
+3 ^ 2 = 9, realized by {ζ₃ ^ a * (1 - ζ₃) ^ b : 0 ≤ a, b < 3}.
+
+Sole direct external caller: P.M16968 (KummerRealizationAvoidingPrimes, source lines 126–129),
+which uses F to lower-bound ((nthPowerSubgroup K n).subgroupOf (sUnitSubgroup K S)).index (the
+index of nthPowerSubgroup K n ∩ sUnitSubgroup K S inside sUnitSubgroup K S).
 -/
 
 import Mathlib
@@ -26,13 +84,13 @@ noncomputable section
 
 variable {K : Type} [Field K] [NumberField K]
 
-private lemma ne_bot_of_isMaximal2 (p : Ideal (𝓞 K)) (hp : p.IsMaximal) : p ≠ ⊥ :=
+private lemma maxIdeal_ne_bot (p : Ideal (𝓞 K)) (hp : p.IsMaximal) : p ≠ ⊥ :=
   (Ideal.bot_lt_of_maximal p (RingOfIntegers.not_isField K)).ne'
 
 private lemma valuation_prime_pow (p q : Ideal (𝓞 K)) (hp : p.IsMaximal) (m : ℕ) :
     RayNormReciprocity.NormIndex.primeMultiplicity K (p ^ m) q = if q = p then m else 0 := by
   unfold RayNormReciprocity.NormIndex.primeMultiplicity
-  have hirr : Irreducible p := (Ideal.prime_of_isPrime (ne_bot_of_isMaximal2 p hp) hp.isPrime).irreducible
+  have hirr : Irreducible p := (Ideal.prime_of_isPrime (maxIdeal_ne_bot p hp) hp.isPrime).irreducible
   rw [UniqueFactorizationMonoid.normalizedFactors_pow,
     UniqueFactorizationMonoid.normalizedFactors_irreducible hirr, normalize_eq, Multiset.count_nsmul,
     Multiset.count_singleton]
@@ -61,8 +119,8 @@ theorem exists_many_independent_sUnits {n : ℕ} (hn : 3 ≤ n) {ζ : K} (hζ : 
   let Λ : Submodule ℤ (S → ℤ) :=
     { carrier := {w | ∃ u ∈ U, Multiplicative.toAdd (V u) = w}
       add_mem' := by
-        rintro _ _ ⟨u, hu, rfl⟩ ⟨v, hWitness, rfl⟩
-        exact ⟨u * v, U.mul_mem hu hWitness, hmul u v⟩
+        rintro _ _ ⟨u, hu, rfl⟩ ⟨v, hvMemU, rfl⟩
+        exact ⟨u * v, U.mul_mem hu hvMemU, hmul u v⟩
       zero_mem' := ⟨1, U.one_mem, by rw [map_one, toAdd_one]⟩
       smul_mem' := by
         rintro c _ ⟨u, hu, rfl⟩
@@ -86,11 +144,11 @@ theorem exists_many_independent_sUnits {n : ℕ} (hn : 3 ≤ n) {ζ : K} (hζ : 
       Multiplicative.toAdd (V π) = (m : ℤ) • Pi.single p (1 : ℤ) := by
     intro p
     have hSp := hS p.1 p.2
-    obtain ⟨x, hx⟩ := hm p.1 (ne_bot_of_isMaximal2 p.1 hSp)
+    obtain ⟨x, hx⟩ := hm p.1 (maxIdeal_ne_bot p.1 hSp)
     have hx0 : x ≠ 0 := by
       rintro rfl
       rw [Ideal.span_singleton_eq_bot.mpr rfl] at hx
-      exact (pow_ne_zero m (ne_bot_of_isMaximal2 p.1 hSp)) hx.symm
+      exact (pow_ne_zero m (maxIdeal_ne_bot p.1 hSp)) hx.symm
     have hxK : (x : K) ≠ 0 := by exact_mod_cast hx0
     refine ⟨Units.mk0 (x : K) hxK, ?_, ?_⟩
     · refine mem_sUnitSubgroup_of_support_subset S x _ rfl ?_
@@ -107,19 +165,19 @@ theorem exists_many_independent_sUnits {n : ℕ} (hn : 3 ≤ n) {ζ : K} (hζ : 
       · subst h; simp
       · have h' : q.1 ≠ p.1 := fun h' => h (Subtype.ext h')
         simp [h, h']
-  choose π hProjUniv hPiRestrict using hSingle
+  choose π hPiMemU hPiValSingle using hSingle
   have hΛ : ∀ v : S → ℤ, (m : ℤ) • v ∈ Λ := by
     intro v
-    have hWitness : (m : ℤ) • v = ∑ p : S, v p • Multiplicative.toAdd (V (π p)) := by
+    have hmSmulEq : (m : ℤ) • v = ∑ p : S, v p • Multiplicative.toAdd (V (π p)) := by
       funext q
-      simp [hPiRestrict, Finset.sum_apply, Pi.single_apply, mul_comm]
-    rw [hWitness]
-    exact Λ.sum_mem fun p _ => Λ.smul_mem _ (hUMem _ (hProjUniv p))
+      simp [hPiValSingle, Finset.sum_apply, Pi.single_apply, mul_comm]
+    rw [hmSmulEq]
+    exact Λ.sum_mem fun p _ => Λ.smul_mem _ (hUMem _ (hPiMemU p))
   obtain ⟨b, hbMem, hb⟩ := exists_family_coeffs_dvd_of_smul_mem Λ (m := (m : ℤ)) (by exact_mod_cast hm0) hΛ (n : ℤ)
   have hBasisLift : ∀ i, ∃ u ∈ U, Multiplicative.toAdd (V u) = b i := fun i => hbMem i
   choose s hsU hsb using hBasisLift
   have hnPos : 0 < n := by omega
-  obtain ⟨F₀, hFZeroSpec, hF₀⟩ := exists_units_distinct_mod_pow hnPos (dvd_torsionOrder_of_primitiveRoot hnPos hζ)
+  obtain ⟨F₀, hFZeroCard, hF₀⟩ := exists_units_distinct_mod_pow hnPos (dvd_torsionOrder_of_primitiveRoot hnPos hζ)
   let f : (𝓞 K)ˣ × (S → Fin n) → Kˣ := fun a => ι₀ a.1 * ∏ i, s i ^ (a.2 i : ℕ)
   have hfU : ∀ a, f a ∈ U := fun a =>
     U.mul_mem (hUnitsMem a.1) (U.prod_mem fun i _ => U.pow_mem (hsU i) _)
@@ -128,11 +186,11 @@ theorem exists_many_independent_sUnits {n : ℕ} (hn : 3 ≤ n) {ζ : K} (hζ : 
     simp only [f, hmul, hUnitsValZero, zero_add, map_prod, toAdd_prod, hPowNat, hsb, natCast_zsmul]
   have key : ∀ a ∈ F₀ ×ˢ (Finset.univ : Finset (S → Fin n)),
       ∀ a' ∈ F₀ ×ˢ (Finset.univ : Finset (S → Fin n)), f a * (f a')⁻¹ ∈ nthPowerSubgroup K n → a = a' := by
-    rintro ⟨u, c⟩ ha ⟨u', c'⟩ ha' hfEq
+    rintro ⟨u, c⟩ ha ⟨u', c'⟩ ha' hfRatioPow
     simp only [Finset.mem_product, Finset.mem_univ, and_true] at ha ha'
-    obtain ⟨β, hβ⟩ := hfEq
+    obtain ⟨β, hβ⟩ := hfRatioPow
     simp only [powMonoidHom_apply] at hβ
-    have hBeta4 : β ∈ U :=
+    have hBetaMemU : β ∈ U :=
       mem_sUnitSubgroup_of_pow_mem S hnPos β (hβ ▸ U.mul_mem (hfU _) (U.inv_mem (hfU _)))
     have hsum : ∑ i, (((c i : ℕ) : ℤ) - ((c' i : ℕ) : ℤ)) • b i =
         (n : ℤ) • Multiplicative.toAdd (V β) := by
@@ -143,7 +201,7 @@ theorem exists_many_independent_sUnits {n : ℕ} (hn : 3 ≤ n) {ζ : K} (hζ : 
         Finset.sum_add_distrib, Finset.sum_neg_distrib]
     have hc : c = c' := by
       funext i
-      have hd := hb _ _ (hUMem β hBeta4) hsum i
+      have hd := hb _ _ (hUMem β hBetaMemU) hsum i
       have h1 := (c i).isLt
       have h2 := (c' i).isLt
       have h3 := Int.eq_zero_of_abs_lt_dvd hd (by rw [abs_lt]; constructor <;> omega)
@@ -162,7 +220,7 @@ theorem exists_many_independent_sUnits {n : ℕ} (hn : 3 ≤ n) {ζ : K} (hζ : 
         · omega
         · exact h
       exact toAdd_eq_zero.mp h2
-    obtain ⟨γ, hγ⟩ := exists_unit_of_sUnit_valuation_trivial S hS V hV β hBeta4 hVOne
+    obtain ⟨γ, hγ⟩ := exists_unit_of_sUnit_valuation_trivial S hS V hV β hBetaMemU hVOne
     have hGammaEq : ι₀ γ = β := Units.ext (by rw [hCoe]; exact hγ)
     have hQuot : u * u'⁻¹ = γ ^ n := by
       apply Units.map_injective (f := (algebraMap (𝓞 K) K).toMonoidHom)
@@ -184,7 +242,7 @@ theorem exists_many_independent_sUnits {n : ℕ} (hn : 3 ≤ n) {ζ : K} (hζ : 
     calc n ^ (S.card + nrComplexPlaces K) ≤ n ^ (S.card + (Units.rank K + 1)) :=
           Nat.pow_le_pow_right hnPos (by omega)
       _ = n ^ (Units.rank K + 1) * n ^ S.card := by rw [pow_add, mul_comm]
-      _ ≤ F₀.card * n ^ S.card := Nat.mul_le_mul_right _ hFZeroSpec
+      _ ≤ F₀.card * n ^ S.card := Nat.mul_le_mul_right _ hFZeroCard
   · intro x hx
     obtain ⟨a, -, rfl⟩ := Finset.mem_image.mp hx
     exact hfU a

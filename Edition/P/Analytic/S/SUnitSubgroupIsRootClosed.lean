@@ -1,6 +1,35 @@
 /- Reading edition
-Shows that if a positive power βⁿ lies in the S-unit subgroup of Kˣ then β itself lies in
-the S-unit subgroup.
+P.M09203 (project-zeros) · Why is the S-unit subgroup of Kˣ closed under taking positive roots?
+
+For a number field K, a finite set S : Finset (Ideal (𝓞 K)), a natural number n with hn : 0 < n,
+and β : Kˣ, mem_sUnitSubgroup_of_pow_mem (w434460, source lines 17–63) proves that if
+β ^ n ∈ sUnitSubgroup K S (w066961, P.M51919), then β ∈ sUnitSubgroup K S.
+
+1. Unfold sUnitSubgroup via Subgroup.mem_iInf and fix an ideal q : Ideal (𝓞 K) with
+   q.IsMaximal ∧ q ∉ S. Because 𝓞 K is not a field (RingOfIntegers.not_isField K), q ≠ ⊥, giving
+   a height-one prime v : IsDedekindDomain.HeightOneSpectrum (𝓞 K) (lines 20–28; the local rfl
+   hIdealEqQ at line 27 is unused).
+2. Rewrite membership in localCongruenceSubgroup K q 0 via mem_localCongruence_iff (w306059,
+   P.M45720) to get x, y ∉ q with (β ^ n : K) * y = x. By valuation_eq_one_iff_notMem, both x and y
+   have v-adic valuation 1, so v.valuation K (β : K) ^ n = 1 (lines 29–41).
+3. Using n ≠ 0 from hn, apply lt_trichotomy to v.valuation K (β : K) against 1: strict inequality
+   < 1 contradicts pow_lt_one₀ and > 1 contradicts one_lt_pow₀, leaving v.valuation K (β : K) = 1
+   (lines 42–53).
+4. Apply exists_primeCompl_mul_eq_of_integer to hv1.le to get a : 𝓞 K and d ∈ q.primeCompl (d ∉ q)
+   with (β : K) * d = a. Since both β and d have v-adic valuation 1, so does a, yielding a ∉ q; the
+   level-0 congruence a - d ∈ q ^ 0 = ⊤ closes by simp (lines 54–63).
+
+Boundary cases: S may be empty and need not consist solely of maximal ideals (only q with
+q.IsMaximal ∧ q ∉ S are tested). For n = 1 the claim is tautological; hn : 0 < n is used only as
+n ≠ 0 (line 42) and cannot be dropped, since for K = ℚ and S = ∅, 2 ^ 0 = 1 ∈ sUnitSubgroup ℚ ∅
+while 2 ∉ sUnitSubgroup ℚ ∅.
+
+Small-case check: for K = ℚ, S = ∅, n = 2, and β = -1, (-1) ^ 2 = 1 lies in sUnitSubgroup ℚ ∅, and
+at every maximal ideal (p) of ℤ, (-1) has p-adic valuation 1 with witness (-1) * 1 = -1 (-1, 1 ∉ (p)).
+For K = ℚ, S = {(2)}, n = 2, and β = 1 / 2, β ^ 2 = 1 / 4 is a {(2)}-unit and so is β.
+
+Used directly only by P.M26586 (line 131) to place an n-th root of a ratio of S-units back in the
+S-unit subgroup.
 -/
 
 import Mathlib

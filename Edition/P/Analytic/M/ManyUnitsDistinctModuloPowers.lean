@@ -1,6 +1,46 @@
 /- Reading edition
-Builds at least n^{rank+1} units of 𝓞 K that are pairwise distinct modulo n-th powers,
-from torsion and fundamental-unit exponents in Fin n, when n divides the torsion order.
+P.M30302 (project-zeros) · How many units of 𝓞 K are pairwise distinct modulo n-th powers?
+
+For a number field K and n : ℕ with hn : 0 < n and hdvd : n ∣ Units.torsionOrder K,
+exists_units_distinct_mod_pow (w766351, source lines 57–77) constructs a finset F : Finset (𝓞 K)ˣ
+such that n ^ (Units.rank K + 1) ≤ F.card and any x, y ∈ F with x * y⁻¹ = β ^ n for some
+β : (𝓞 K)ˣ satisfy x = y.
+
+First, the private helper exponents_eq_of_ratio_is_pow (w032012, lines 16–54) fixes a generator ω
+of the cyclic group Units.torsion K, exponents a, a' : Fin n and b, b' : Fin (Units.rank K) → Fin n,
+and β : (𝓞 K)ˣ such that (ω ^ a * ∏ i, ε_i ^ (b i)) * (ω ^ a' * ∏ i, ε_i ^ (b' i))⁻¹ = β ^ n
+(where ε_i = Units.fundSystem K i), and proves a = a' ∧ b = b':
+1. Apply Dirichlet's unique decomposition Units.exist_unique_eq_mul_prod to β = t * ∏ i, ε_i ^ (m i)
+   and to the ratio above to equate (ω ^ (a - a'), fun i ↦ b i - b' i) with (t ^ n, fun i ↦ n * m i)
+   in Units.torsion K × (Fin (Units.rank K) → ℤ) (lines 22–39).
+2. Write t = ω ^ j (j : ℤ). Then ω ^ ((a - a') - n * j) = 1, so orderOf ω divides (a - a') - n * j.
+   Since orderOf ω = Units.torsionOrder K (orderOf_eq_card_of_forall_mem_zpowers) and n divides it
+   by hdvd, (n : ℤ) divides (a - a') - n * j and hence divides a - a'. Because 0 ≤ a, a' < n gives
+   |a - a'| < n, Int.eq_zero_of_abs_lt_dvd forces a = a' (lines 40–50).
+3. For each i, b i - b' i = n * m i implies (n : ℤ) ∣ b i - b' i; again |b i - b' i| < n forces
+   b i = b' i (lines 50–54).
+
+Proof of exists_units_distinct_mod_pow:
+4. Pick a generator ω of Units.torsion K via IsCyclic.exists_generator and define
+   f : Fin n × (Fin (Units.rank K) → Fin n) → (𝓞 K)ˣ by f (a, b) = ω ^ a * ∏ i, ε_i ^ (b i)
+   (lines 61–63).
+5. Deduce Function.Injective f from exponents_eq_of_ratio_is_pow with β = 1 (lines 64–69). Set
+   F = Finset.univ.image f: Finset.card_image_of_injective gives the exact cardinality
+   F.card = n ^ (Units.rank K + 1) (lines 71–72), and pairwise distinctness modulo n-th powers calls
+   exponents_eq_of_ratio_is_pow directly (lines 73–77).
+
+Boundary cases: for n = 1, F = {1} has cardinality 1 = 1 ^ (Units.rank K + 1). When Units.rank K = 0
+(ℚ and imaginary quadratic fields), Fin (Units.rank K) is empty and the fundamental-unit product is
+1. The hypothesis hn : 0 < n (line 57) is not referenced in the proof body: exponents_eq_of_ratio_is_pow
+does not take hn, and hdvd alone already forces n ≠ 0 because Units.torsion K is a finite group
+containing 1, so Units.torsionOrder K > 0 (and Fin 0 is empty).
+
+Small-case check: for K = ℚ, Units.rank ℚ = 0, Units.torsionOrder ℚ = 2, ω = -1, and n = 2,
+F = {1, -1} has size 2 = 2 ^ 1 and (-1) * 1⁻¹ = -1 is not a square in ℤˣ. For K = ℚ(√2),
+Units.rank K = 1, Units.torsionOrder K = 2, ε = 1 + √2, and n = 2, F = {1, -1, ε, -ε} has size
+4 = 2 ^ 2, pairwise distinct modulo (𝓞 K)ˣ².
+
+Used directly only by P.M26586 (line 117) as the unit factor F₀ in building independent S-units.
 -/
 
 import Mathlib
