@@ -1,7 +1,46 @@
 /- Reading edition
-Shows the Hecke realization of an abelian Galois character equals the character at
-Frobenius for unramified primes, primes dividing its modulus ramify, and its values have
-exponent n.
+P.M73752 · How does a Galois character's realizing Hecke character behave at primes and powers?
+
+In namespace Deduction2.ZetaDivisibility.CoverStatement (v648205.w538264.w107924, project-zeros),
+let K, L : Type be number fields with [Algebra K L] and [IsGalois K L] (source lines 14–15). For
+χ : Gal(L/K) →* ℂˣ, let c denote Chebotarev.realizingHeckeCharacter (w043416, from P.M71685)
+exists_character_of_extension (w302545, from P.M38374) χ.
+
+Private helpers (source lines 17–38):
+- exists_maximal_over2 (w370390, lines 17–22, omitting [NumberField K] [NumberField L]
+  [IsGalois K L]): for maximal p : Ideal (𝓞 K), picks maximal Q : Ideal (𝓞 L) (hQMaximal2,
+  w544475) with Q.under (𝓞 K) = p via Ideal.exists_maximal_ideal_liesOver_of_isIntegral.
+- realization_eq_frobenius_value (w630008, lines 24–38): for maximal Q over K and σ : Gal(L/K)
+  with IsArithFrobAt (𝓞 K) σ Q, shows c.toFun (Q.under (𝓞 K)) = (χ σ : ℂ) whenever
+  c.toFun (Q.under (𝓞 K)) ≠ 0 ∨ Q.inertia Gal(L/K) = ⊥, splitting on the defining specification
+  of exists_character_of_extension (if trivial on inertia, return χ σ; else 0).
+
+Public theorems (source lines 40–91):
+1. realization_eq_at_unramified (w381156, lines 40–50). Given abelianness hab, χ, maximal p, and
+   hUnramified2 (w092302) : ¬ RayNormReciprocity.isRamifiedPrime (w988379, from P.M96595) K L p,
+   proves c.toFun p = (χ (arithmeticFrobeniusOrOne (v254319) K L p) : ℂ). Picks maximal Q over p
+   (line 44), applies inertia_eq_bot_of_unramified (w715210, from P.M46765; giving hQInertiaBot,
+   w660186, line 46) and isArithFrob_frobenius (w015166, from P.M46765, line 47), and invokes
+   realization_eq_frobenius_value on the Or.inr branch (lines 48–50).
+2. isRamified_of_modulus_le (w283224, lines 52–65). Given hab, χ, maximal p, and c.modulus ≤ p,
+   proves isRamifiedPrime K L p. Assuming ¬ isRamifiedPrime (hUnramified2, line 55), gives
+   hpNeBot : p ≠ ⊥ (w713276, line 56), makes c.toFun p a unit hence nonzero via step 1
+   (lines 57–60), gets IsCoprime p c.modulus from c.eq_zero_iff (lines 61–63), and contradicts
+   hp.ne_top via c.modulus ≤ p (lines 64–65).
+3. realization_pow_eq_one (w066837, lines 67–91). Given n : ℕ (neither n > 0 nor hab assumed)
+   with hn : ∀ σ : Gal(L/K), σ ^ n = 1, χ, and I : Ideal (𝓞 K) with I ≠ ⊥ and
+   IsCoprime I c.modulus, proves c.toFun I ^ n = 1. First handles maximal p with c.toFun p ≠ 0
+   via exists_maximal_over2, IsArithFrobAt.exists_of_isInvariant, and the Or.inl branch of
+   realization_eq_frobenius_value (lines 71–78); then applies
+   UniqueFactorizationMonoid.induction_on_prime to I (lines 79–91), using c.map_top on ⊤ and
+   c.map_mul on p * a (with hCoprimeMod w824370 and hpMax w527694).
+
+Small cases. In theorem 3, n = 0 holds trivially (σ ^ 0 = 1 and x ^ 0 = 1), and I = ⊤ gives
+1 ^ n = 1; coprimality is required because c.toFun I = 0 when ¬ IsCoprime I c.modulus (so
+0 ^ n = 0 ≠ 1 for n > 0). Theorems 1–2 need hab so arithmeticFrobeniusOrOne satisfies
+IsArithFrobAt at Q.
+
+Imported directly only by P.M16968 (outside all 56 entry trees).
 -/
 
 import Mathlib
@@ -49,9 +88,9 @@ theorem realization_eq_at_unramified (hab : ∀ a b : Gal(L/K), a * b = b * a)
     (Chebotarev.realizingHeckeCharacter exists_character_of_extension χ).toFun p = (χ (RayNormReciprocity.arithmeticFrobeniusOrOne K L p) : ℂ) := by
   obtain ⟨Q, hQMaximal2, hQ⟩ := exists_maximal_over2 (L := L) p hp
   have := hQMaximal2
-  have hQProp := RayNormReciprocity.inertia_eq_bot_of_unramified hUnramified2 Q hQ
+  have hQInertiaBot := RayNormReciprocity.inertia_eq_bot_of_unramified hUnramified2 Q hQ
   have hfr := RayNormReciprocity.isArithFrob_frobenius hab hp hUnramified2 Q hQ
-  have h := realization_eq_frobenius_value χ Q _ hfr (Or.inr hQProp)
+  have h := realization_eq_frobenius_value χ Q _ hfr (Or.inr hQInertiaBot)
   rw [hQ] at h
   exact h
 

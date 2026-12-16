@@ -1,6 +1,38 @@
 /- Reading edition
-Bounds the size of a set of elements of U pairwise distinct modulo P by the relative
-index, and finds a set whose generated subgroup attains that index exactly.
+P.M61213 · How does a finite relative index control subsets pairwise distinct modulo a subgroup?
+
+In namespace Deduction2.ZetaDivisibility.CoverStatement (v648205.w538264.w107924, project-zeros),
+let G : Type* be a commutative group (source line 9; universe-polymorphic, not assumed finite).
+Neither theorem assumes P ≤ U; both work with P.subgroupOf U : Subgroup U and assume
+hfin : (P.subgroupOf U).index ≠ 0 (since Subgroup.index equals 0 for infinite quotients in
+Mathlib, this says U ⧸ P.subgroupOf U is finite).
+
+1. Upper bound on coset-distinct finsets (card_le_index_of_distinct_cosets, w065281, source
+   lines 11–25). Given F : Finset G with hFSubset2 : ∀ u ∈ F, u ∈ U (w963781) and
+   hF : ∀ u ∈ F, ∀ v ∈ F, u * v⁻¹ ∈ P → u = v, proves F.card ≤ (P.subgroupOf U).index. Derives
+   Finite (U ⧸ P.subgroupOf U) from hfin (line 15), maps F into U ⧸ P.subgroupOf U (line 16),
+   checks injectivity using mul_comm to turn a⁻¹ * b ∈ P into b * a⁻¹ ∈ P (lines 17–22), and
+   applies Nat.card_le_card_of_injective (lines 23–25).
+2. Finite generating set attaining the index (exists_finset_closure_index_eq, w917540, source
+   lines 27–56). Produces F : Finset G with ∀ u ∈ F, u ∈ U and
+     Nat.card (Subgroup.closure (F : Set G) ⧸ P.subgroupOf (Subgroup.closure (F : Set G))) =
+       (P.subgroupOf U).index.
+   Endows U ⧸ P.subgroupOf U with Fintype (lines 32–33), defines F as the image of Quotient.out
+   over all cosets (line 34), checks F ⊆ U (hFSubset2, w963781, lines 35–38) and
+   Subgroup.closure (F : Set G) ≤ U (hV, line 40), builds φ : Subgroup.closure (F : Set G) →*
+   U ⧸ P.subgroupOf U (lines 41–42), verifies surjectivity via QuotientGroup.out_eq'
+   (lines 43–51), proves φ.ker = P.subgroupOf (Subgroup.closure (F : Set G)) (hKerEqSubgroupOf,
+   w441061, lines 52–54), and finishes via QuotientGroup.quotientKerEquivOfSurjective
+   (lines 55–56).
+
+The hypothesis hfin is necessary in theorem 1: for G = Multiplicative ℤ, U = ⊤, and P = ⊥,
+(P.subgroupOf U).index = 0 while F = {1} has F.card = 1.
+
+Small cases. In Multiplicative (ZMod 4) with U = ⊤ and P = ⟨ofAdd 2⟩, index = 2; F =
+{ofAdd 0, ofAdd 1} has card 2 ≤ 2 and generates U with quotient size 2. When U ≤ P, index = 1;
+F = ∅ gives 0 ≤ 1 and F = {1} attains quotient size 1.
+
+Imported directly only by P.M16968 (outside all 56 entry trees).
 -/
 
 import Mathlib
